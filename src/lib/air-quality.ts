@@ -67,12 +67,19 @@ export function normalizeForecast(input: unknown, now: number): Forecast {
   if (!currentHour) throw new Error("Forecast does not cover the current hour");
   const hasCurrentValues = current && current.time <= now + 300 && current.time >= now - 3600 && dateOf(current.time) === day &&
     (current.us_aqi != null || current.pm2_5 != null || current.pm10 != null);
-  const estimate: Reading = hasCurrentValues ? {
-    time: current.time,
-    aqi: current.us_aqi != null ? Math.round(current.us_aqi) : currentHour.aqi,
-    pm25: current.pm2_5 ?? currentHour.pm25,
-    pm10: current.pm10 ?? currentHour.pm10,
-  } : currentHour;
+  let estimate = currentHour;
+  if (hasCurrentValues) {
+    // Only complete a sample from readings with the same timestamp.
+    const sameTime = current.time === currentHour.time;
+    if (sameTime || current.us_aqi != null || currentHour.aqi === null) {
+      estimate = {
+        time: current.time,
+        aqi: roundAqi(current.us_aqi) ?? (sameTime ? currentHour.aqi : null),
+        pm25: current.pm2_5 ?? (sameTime ? currentHour.pm25 : null),
+        pm10: current.pm10 ?? (sameTime ? currentHour.pm10 : null),
+      };
+    }
+  }
 
   return { status: "fresh", timezone, localDate: day, fetchedAt: now, current: estimate, hours };
 }
