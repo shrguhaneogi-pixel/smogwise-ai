@@ -106,6 +106,72 @@ describe("recommendation rules", () => {
       .toEqual(["While this AQI level persists", "10:00 AM"]);
   });
 
+  it("keeps a current exposure warning alongside a stronger warning later in the day", () => {
+    const forecast = {
+      ...DEMO_FORECAST,
+      status: "fresh" as const,
+      current: { ...DEMO_FORECAST.current!, aqi: 180 },
+      hours: DEMO_FORECAST.hours.map((reading, hour) => hour === 17 ? { ...reading, aqi: 350 } : reading),
+    };
+    const actions = selectActions({ ...DEFAULT_PROFILE, activityTime: "17:00", commute: "home" }, forecast, now);
+    expect(actions.filter(({ required }) => required)).toMatchObject([
+      { id: "avoid-prolonged", when: "While this AQI level persists" },
+      { id: "hazardous-sensitive", when: "5:00 PM", why: expect.not.stringContaining("shortening active outdoor play") },
+    ]);
+    expect(actions[1].why).toContain("Children can be more affected by particle pollution");
+  });
+
+  it("prioritizes deferring a nonessential motorbike trip during forecast hazardous pollution", () => {
+    const forecast = {
+      ...DEMO_FORECAST,
+      status: "fresh" as const,
+      current: { ...DEMO_FORECAST.current!, aqi: 60 },
+      hours: DEMO_FORECAST.hours.map((reading, hour) => hour === 17 ? { ...reading, aqi: 350 } : reading),
+    };
+    const profile = { ...DEFAULT_PROFILE, commute: "motorbike", commuteTime: "17:00", activity: "none" } as const;
+    const actions = selectActions(profile, forecast, now);
+    const options = personalizationOptions(profile, actions);
+    expect(actions[0]).toMatchObject({ id: "motorbike-defer", required: true, when: "5:00 PM" });
+    expect(options.fields.commuteOption.options).toContain("keep_current_commute");
+    const result = applyPersonalization(actions, options, options.schema.parse({
+      commuteOption: "conditional_transit", morning: "keep_rule_order", afternoon: "keep_rule_order",
+      evening: "keep_current_commute", summaryFact: "household", tradeoff: "commute",
+    }));
+    expect(result.actions.filter(({ period }) => period === "evening").slice(0, 2).map(({ id }) => id))
+      .toEqual(["motorbike-defer", "conditional_transit"]);
+  });
+
+  it("bases active-commute choices on the trip's own forecast for a general household", () => {
+    const profile = {
+      ...DEFAULT_PROFILE, children: false, olderAdults: false, commute: "cycle", commuteTime: "13:00", activityTime: "17:00",
+    } as const;
+    const forecast = {
+      ...DEMO_FORECAST,
+      status: "fresh" as const,
+      current: { ...DEMO_FORECAST.current!, aqi: 60 },
+      hours: DEMO_FORECAST.hours.map((reading, hour) => ({ ...reading, aqi: hour === 13 ? 240 : hour === 17 ? 350 : 60 })),
+    };
+    const dangerousTrip = selectActions({ ...profile, activity: "none" }, forecast, now);
+    expect(personalizationOptions(profile, dangerousTrip).fields.commuteOption.options).toEqual(["no_commute_change"]);
+    const milderTrip = selectActions({ ...profile, commuteTime: "12:00" }, forecast, now);
+    expect(personalizationOptions(profile, milderTrip).fields.commuteOption.options).toEqual(["keep_active_commute", "conditional_remote_or_shift"]);
+  });
+
+  it("keeps heat, fumes and necessary ventilation in AI-selected indoor guidance", () => {
+    const profile = { ...DEFAULT_PROFILE, purifier: true, budget: "low" } as const;
+    const actions = selectActions(profile, DEMO_FORECAST, now);
+    const options = personalizationOptions(profile, actions);
+    const result = applyPersonalization(actions, options, options.schema.parse({
+      commuteOption: "keep_current_commute", morning: "keep_rule_order", afternoon: "keep_rule_order",
+      evening: "keep_rule_order", summaryFact: "equipment", tradeoff: "ventilation",
+    }));
+    expect(result.note).toMatch(/heat nor fumes require ventilation/i);
+    expect(result.note).toMatch(/required vents open/i);
+    expect(result.actions.find(({ id }) => id === "ventilation")?.why).toMatch(/only when indoor heat and cooking fumes are under control/i);
+    expect(result.actions.find(({ id }) => id === "purifier")?.why).toMatch(/ventilation/i);
+    expect(() => buildPlan(result.actions, DEMO_FORECAST, result.note)).not.toThrow();
+  });
+
   it("adapts to low/flexible/no-spend budgets, household size, motorbike and active commutes without duplicating cards", () => {
     const cleanDipForecast = {
       ...DEMO_FORECAST,
@@ -128,7 +194,7 @@ describe("recommendation rules", () => {
       ...DEFAULT_PROFILE, budget: "low", purifier: false,
     }, DEMO_FORECAST, now);
     expect(lowBudgetActions.find(({ id }) => id === "diy-filtration")).toMatchObject({ period: "evening" });
-    expect(lowBudgetActions.find(({ id }) => id === "diy-filtration")?.why).toContain("N95");
+    expect(lowBudgetActions.find(({ id }) => id === "diy-filtration")?.why).toMatch(/particle filters within your budget.+required ventilation open/i);
 
     const flexibleActions = selectActions({
       ...DEFAULT_PROFILE, budget: "flexible", purifier: false,

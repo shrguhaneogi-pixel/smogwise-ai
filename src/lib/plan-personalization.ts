@@ -13,14 +13,12 @@ function extractAqiPrefix(why: string) {
 export function personalizationOptions(profile: Profile, actions: Candidate[]) {
   const usualCommute = actions.find(({ id }) => id === "keep_current_commute");
   const activeShiftCommute = actions.find(({ id }) => id === "active-commute" || id === "conditional_remote_or_shift");
-  const commutePrecautionSevere = actions.some(({ id, required }) =>
-    required && (id === "indoor-movement" || id === "hazardous-sensitive"));
   let alternatives: Record<string, Candidate> = {};
   let commuteTargetId: string | null = null;
   if (usualCommute) {
     alternatives = commuteChoices(usualCommute, profile.budget);
     commuteTargetId = "keep_current_commute";
-  } else if (activeShiftCommute && (profile.commute === "walk" || profile.commute === "cycle") && !commutePrecautionSevere) {
+  } else if (activeShiftCommute && !activeShiftCommute.required) {
     const aqiPrefix = extractAqiPrefix(activeShiftCommute.why);
     const activeRule = ruleGuidance("active-commute");
     const shiftRule = ruleGuidance("conditional_remote_or_shift");
@@ -47,13 +45,13 @@ export function personalizationOptions(profile: Profile, actions: Candidate[]) {
     facts.household = `Your household includes ${members}, so plan outdoor time around the exposure precautions.`;
   }
   if (profile.householdSize >= 4) {
-    facts.household_size = `Coordinating indoor air and errands for ${profile.householdSize} people multiplies each routine shift.`;
+    facts.household_size = `Coordinate room use and errands for your household of ${profile.householdSize}.`;
   }
-  if (profile.purifier) facts.equipment = "Use the purifier you already have in the closed room your household uses most.";
+  if (profile.purifier) facts.equipment = "Use your purifier in a comfortably cool room your household uses most.";
   if (profile.budget === "no-spend") facts.budget = "Start with steps that fit your no-extra-spending budget.";
-  else if (profile.budget === "low") facts.budget = "Focus on low-cost sealing, basic particle filters and masks before larger purchases.";
+  else if (profile.budget === "low") facts.budget = "Cut indoor smoke first and compare affordable particle filters if needed.";
   if (actions.some(({ id }) => id === "avoid-prolonged" || id === "indoor-movement" || id === "hazardous-sensitive")) {
-    facts.winter_smog = "Winter inversions trap fine particles near the ground, so keeping smoke out indoors is essential.";
+    facts.winter_smog = "Winter inversions can trap fine particles near the ground. Avoid adding smoke indoors.";
   }
 
   const tradeoffs: Record<string, string> = {
@@ -65,7 +63,7 @@ export function personalizationOptions(profile: Profile, actions: Candidate[]) {
     tradeoffs.emissions = "Grouping necessary errands avoids separate vehicle trips and cold-start emissions.";
   }
   if (actions.some(({ id }) => id === "ventilation")) {
-    tradeoffs.ventilation = "Keep windows shut during peak smog and only air out briefly if outdoor AQI dips.";
+    tradeoffs.ventilation = "Keep required vents open. Limit outdoor air during smog peaks only if neither heat nor fumes require ventilation.";
   }
 
   function priorities(period: Period) {

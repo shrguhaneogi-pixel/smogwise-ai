@@ -193,11 +193,14 @@ describe("plan generation", () => {
     expect(upstream).toHaveBeenCalledTimes(3);
     expect(first).toMatchObject({ source: "ai", forecastStatus: "fresh" });
     expect(first.note).toContain("no-extra-spending budget");
-    expect(first.actions[0]).toEqual(second.actions[0]);
-    expect(first.actions[0].why).toContain("164");
-    expect(first.actions[1]).toMatchObject({ id: "conditional_transit", why: expect.stringContaining("adds no cost") });
-    expect(second.actions[1]).toMatchObject({ id: "conditional_carpool", why: expect.stringContaining("existing ride") });
-    expect(first.actions.slice(2)).toEqual(second.actions.slice(2));
+    expect(first.actions.slice(0, 2)).toEqual(second.actions.slice(0, 2));
+    expect(first.actions.slice(0, 2)).toMatchObject([
+      { id: "avoid-prolonged", when: "While this AQI level persists", why: expect.stringContaining("178") },
+      { id: "avoid-prolonged", when: "11:00 AM", why: expect.stringContaining("164") },
+    ]);
+    expect(first.actions[2]).toMatchObject({ id: "conditional_transit", why: expect.stringContaining("adds no cost") });
+    expect(second.actions[2]).toMatchObject({ id: "conditional_carpool", why: expect.stringContaining("existing ride") });
+    expect(first.actions.slice(3)).toEqual(second.actions.slice(3));
   });
 
   it("personalizes active-commute alternatives via Groq without leaking location or schedule times", async () => {
@@ -354,7 +357,7 @@ describe("plan generation", () => {
     expect(oversizedUpstream).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects non-JSON, excess sizes, malformed JSON, invalid schema, and cross-site POSTs without burning rate quota", async () => {
+  it("rejects invalid POSTs and preserves plan quota after cross-site requests", async () => {
     const wrongType = new Request(planUrl, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "{}" });
     const emptyBody = new Request(planUrl, { method: "POST", headers });
     const oversized = new Request(planUrl, { method: "POST", headers, body: "a".repeat(4097) });
@@ -369,7 +372,7 @@ describe("plan generation", () => {
     expect((await generatePlan(badSchema)).status).toBe(400);
     expect((await generatePlan(crossSite)).status).toBe(403);
 
-    // Cross-site and wrong-type spam (26 times) must not exhaust the 8-per-client plan quota for a valid request
+    // Cross-site requests fail before taking a slot in the per-client plan quota.
     for (let i = 0; i < 26; i += 1) {
       expect((await generatePlan(new Request(planUrl, { method: "POST", headers: { ...headers, "sec-fetch-site": "cross-site" }, body: "{}" }))).status).toBe(403);
     }

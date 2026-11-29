@@ -7,14 +7,6 @@ type Guidance = Pick<Action, "kind" | "source" | "why" | "impact" | "what">;
 const catalog = guidance as Record<Rule, Guidance>;
 export type Candidate = Action & { required: boolean };
 
-const PRECAUTION_RANK: Partial<Record<Rule, number>> = {
-  "shorten-activity": 1,
-  "reduce-prolonged": 2,
-  "avoid-prolonged": 3,
-  "indoor-movement": 4,
-  "hazardous-sensitive": 5,
-};
-
 export function ruleGuidance(id: Rule): Guidance {
   return catalog[id];
 }
@@ -59,9 +51,9 @@ function forecastContext(forecast: Forecast | null, clock: string, now: number) 
 }
 
 function sensitiveContext(profile: Pick<Profile, "children" | "olderAdults">) {
-  if (profile.children && profile.olderAdults) return "With children and older adults at home, pace school/play time and watch respiratory symptoms.";
-  if (profile.children) return "Protect children's developing lungs by shortening active outdoor play.";
-  if (profile.olderAdults) return "For older adults, keep exertion gentle and stay alert for breathing or heart discomfort.";
+  if (profile.children && profile.olderAdults) return "Children and older adults can be more affected by particle pollution.";
+  if (profile.children) return "Children can be more affected by particle pollution.";
+  if (profile.olderAdults) return "Older adults can be more affected by particle pollution.";
   return undefined;
 }
 
@@ -92,10 +84,12 @@ export function selectActions(profile: Profile, forecast: Forecast | null, now: 
     const { aqi, text, elapsedToday } = forecastContext(forecast, profile.commuteTime, now);
     const commuteWhen = elapsedToday ? `${clockLabel(profile.commuteTime)} · next commute` : clockLabel(profile.commuteTime);
     const activeTrip = profile.commute === "walk" || profile.commute === "cycle";
-    const precaution = activeTrip || (aqi !== null && aqi >= 201) ? outdoorPrecaution(aqi, sensitive) : undefined;
+    const severeTrip = aqi !== null && aqi >= 201;
+    let precaution = activeTrip || severeTrip ? outdoorPrecaution(aqi, sensitive) : undefined;
     if (profile.commute === "motorbike" && aqi !== null && (aqi >= 151 || (sensitive && aqi >= 101))) {
-      actions.push(candidate("motorbike-respirator", commutePeriod, commuteWhen, text, true));
-    } else if (precaution) {
+      precaution = severeTrip ? "motorbike-defer" : "motorbike-respirator";
+    }
+    if (precaution) {
       actions.push(candidate(precaution, commutePeriod, commuteWhen, text, true));
     }
     if (profile.commute === "car" || profile.commute === "motorbike") {
@@ -106,7 +100,7 @@ export function selectActions(profile: Profile, forecast: Forecast | null, now: 
     } else if (!precaution) {
       actions.push(candidate("active-commute", commutePeriod, commuteWhen, text));
     } else {
-      actions.push(candidate("conditional_remote_or_shift", commutePeriod, commuteWhen, text));
+      actions.push(candidate("conditional_remote_or_shift", commutePeriod, commuteWhen, text, severeTrip));
     }
   } else {
     const groupNote = profile.householdSize >= 4 ? `Coordinate stops for your household of ${profile.householdSize} into one consolidated run.` : undefined;
@@ -116,12 +110,7 @@ export function selectActions(profile: Profile, forecast: Forecast | null, now: 
   const currentAqi = forecast?.current?.aqi ?? null;
   if (forecast?.status === "fresh" && currentAqi !== null) {
     const currentPrecaution = outdoorPrecaution(currentAqi, sensitive);
-    const currentRank = currentPrecaution ? (PRECAUTION_RANK[currentPrecaution] ?? 0) : 0;
-    const maxExistingRank = actions.reduce((max, action) => {
-      if (!action.required) return max;
-      return Math.max(max, PRECAUTION_RANK[action.id as Rule] ?? 0);
-    }, 0);
-    const needsCurrentAlert = currentAqi >= 201 || ((profile.activity !== "none" || profile.commute !== "home") && currentRank > maxExistingRank);
+    const needsCurrentAlert = currentAqi >= 201 || profile.activity !== "none" || profile.commute !== "home";
     if (currentPrecaution && needsCurrentAlert) {
       const period = periodForHour(localHour(now, forecast.timezone));
       actions.unshift(candidate(currentPrecaution, period, "While this AQI level persists",
@@ -144,20 +133,26 @@ export function selectActions(profile: Profile, forecast: Forecast | null, now: 
 
   if (profile.purifier) {
     const roomContext = profile.householdSize >= 4
-      ? `Gather your household of ${profile.householdSize} in the cleanest filtered room during severe smog.`
+      ? `Use the purifier in a comfortably cool room your household of ${profile.householdSize} shares.`
       : undefined;
     actions.push(candidate("purifier", "evening", "When the household is indoors", roomContext));
   } else if (profile.budget === "flexible") {
     actions.push(candidate("filtration-option", "evening", "If considering a purchase"));
   } else if (profile.budget === "low") {
-    actions.push(candidate("diy-filtration", "evening", "Low-cost indoor & mask steps"));
+    actions.push(candidate("diy-filtration", "evening", "When weighing low-cost options"));
   } else if (!actions.some(({ period }) => period === "evening")) {
     actions.push(candidate("clean-room-seal", "evening", "When settling in indoors",
       profile.householdSize >= 4 ? `Keep one shared interior room low-smoke for your household of ${profile.householdSize}.` : undefined));
   }
 
+  const seen = new Set<string>();
   return actions
-    .filter((action, index) => actions.findIndex(({ id, period, when }) => id === action.id && period === action.period && when === action.when) === index)
+    .filter((action) => {
+      const key = `${action.id}|${action.period}|${action.when}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .sort((left, right) => Number(right.required) - Number(left.required));
 }
 
