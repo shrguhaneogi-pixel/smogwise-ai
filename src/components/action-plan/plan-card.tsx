@@ -57,7 +57,7 @@ export function PlanCard({ plan, place, profile, outdatedReason, generating, che
   }
 
   function openShare() {
-    if (!shareOpen) returnFocus.current = document.activeElement as HTMLElement;
+    if (!shareOpen) returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSharedPlan(plan);
   }
 
@@ -147,8 +147,9 @@ export function PlanCard({ plan, place, profile, outdatedReason, generating, che
               <Dialog.Title>Share your action plan</Dialog.Title>
               <Dialog.Close asChild><Button variant="plain" aria-label="Close share dialog"><X aria-hidden="true" size={20} /></Button></Dialog.Close>
             </div>
-            <Dialog.Description>{feedback || "Copy this text to share with your household or community."}</Dialog.Description>
-            <textarea className="share-text" value={text} readOnly disabled={!canShare} aria-label="Shareable plan text" rows={8} onFocus={(event) => event.currentTarget.select()} />
+            <Dialog.Description>Copy this text to share with your household or community.</Dialog.Description>
+            <p className={feedback ? "plan-feedback dialog-feedback" : "sr-only"} role="status">{shareOpen ? feedback : ""}</p>
+            <textarea className="share-text" value={text} readOnly spellCheck={false} disabled={!canShare} aria-label="Shareable plan text" rows={8} onFocus={(event) => event.currentTarget.select()} />
             <Button onClick={copy} disabled={!canShare}><Clipboard aria-hidden="true" size={16} /> Copy text</Button>
           </Dialog.Content>
         </Dialog.Portal>

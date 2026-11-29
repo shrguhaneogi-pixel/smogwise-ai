@@ -27,7 +27,7 @@ export function AirCard({ place, forecast, pending, generating, unavailable, onR
         <span className={`badge ${forecast?.status === "stale" || unavailable ? "badge--muted" : ""}`}>{status}</span>
       </div>
       <div className="aqi-reading">
-        <strong className="aqi-number" aria-label={aqi === null ? "AQI unavailable" : undefined}>{aqi ?? "—"}</strong>
+        <strong className="aqi-number">{aqi ?? <><span aria-hidden="true">—</span><span className="sr-only">AQI unavailable</span></>}</strong>
         <p>US Air Quality Index (AQI)</p>
         <span className={`severity severity--${category?.tone ?? "unknown"}`}>{category?.label ?? "No AQI reading"}</span>
       </div>
