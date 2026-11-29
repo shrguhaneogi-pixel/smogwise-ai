@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readUpstreamJson } from "./api";
 import { applyPersonalization, personalizationOptions } from "./plan-personalization";
 import type { Candidate } from "./recommendation-engine";
 import type { Forecast, Profile } from "./schemas";
@@ -17,6 +18,7 @@ export async function personalize(profile: Profile, forecast: Forecast | null, a
   const fields = Object.fromEntries(Object.entries(options.fields).map(([field, definition]) => [field, {
     type: "string", enum: definition.options,
   }]));
+  const { householdSize, children, olderAdults, commute, activity, budget, exhaustFan, purifier } = profile;
 
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -32,7 +34,8 @@ export async function personalize(profile: Profile, forecast: Forecast | null, a
         messages: [
           { role: "system", content: "Select approved actions and facts for this clean-air routine. Pick the optional action to feature in each daypart, an eligible commute option, and one summary fact and tradeoff. Required exposure precautions always lead their daypart. Treat transport availability and cost as unknown. If a conditional alternative does not suit the profile, keep the usual commute. Prioritizing the usual commute ID prioritizes the selected commute slot. Return only the IDs in the schema." },
           { role: "user", content: JSON.stringify({
-            profile, forecastStatus: forecast?.status ?? "unavailable",
+            profile: { householdSize, children, olderAdults, commute, activity, budget, exhaustFan, purifier },
+            forecastStatus: forecast?.status ?? "unavailable",
             actions: actions.map(({ id, period, what, required, kind }) => ({ id, period, what, required, kind })),
             commuteOptions: Object.values(options.alternatives).map(({ id, what }) => ({ id, what })),
             facts: options.facts, tradeoffs: options.tradeoffs,
@@ -51,7 +54,7 @@ export async function personalize(profile: Profile, forecast: Forecast | null, a
       }),
     });
     if (!response.ok) return undefined;
-    const result = groqResponse.parse(await response.json());
+    const result = groqResponse.parse(await readUpstreamJson(response));
     const selection = options.schema.parse(JSON.parse(result.choices[0].message.content));
     return applyPersonalization(actions, options, selection);
   } catch {

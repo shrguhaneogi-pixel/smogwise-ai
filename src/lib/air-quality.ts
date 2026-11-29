@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readUpstreamJson } from "./api";
 import { localDate, localDateFormatter } from "./forecast";
 import { placeSchema, type Forecast, type Reading } from "./schemas";
 
@@ -62,7 +63,7 @@ async function fetchForecast({ latitude, longitude }: Coordinates) {
   }).toString();
   const response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5500) });
   if (!response.ok) throw new Error("Forecast provider unavailable");
-  return normalizeForecast(await response.json(), Math.floor(Date.now() / 1000));
+  return normalizeForecast(await readUpstreamJson(response), Math.floor(Date.now() / 1000));
 }
 
 export async function getForecast(coordinates: Coordinates): Promise<Forecast> {
@@ -121,7 +122,7 @@ export async function searchPlaces(query: string) {
     next: { revalidate: 86400 }, redirect: "error", signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error("Location search unavailable");
-  const { results = [] } = geocodeSchema.parse(await response.json());
+  const { results = [] } = geocodeSchema.parse(await readUpstreamJson(response));
   return results.flatMap((result) => {
     const place = placeSchema.safeParse({
       id: result.id, name: result.name, region: result.admin1, country: result.country,

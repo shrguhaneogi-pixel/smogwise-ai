@@ -40,6 +40,9 @@ export function limitRequest(request: Request, scope: string, perClient: number,
 }
 
 const BODY_LIMIT = 4096;
+const UPSTREAM_BODY_LIMIT = 128 * 1024;
+
+class BodyLimitError extends Error {}
 
 export async function readJson(request: Request): Promise<unknown> {
   if (request.headers.get("sec-fetch-site") === "cross-site") throw new RequestError(403, "Use the SmogWise planner to generate a plan.");
@@ -47,8 +50,26 @@ export async function readJson(request: Request): Promise<unknown> {
     throw new RequestError(415, "Send a JSON request.");
   }
   if (Number(request.headers.get("content-length")) > BODY_LIMIT) throw new RequestError(413, "The request is too large.");
-  const reader = request.body?.getReader();
-  if (!reader) throw new RequestError(400, "The profile is missing.");
+  if (!request.body) throw new RequestError(400, "The profile is missing.");
+  try {
+    return await readBoundedJson(request.body, BODY_LIMIT);
+  } catch (error) {
+    if (error instanceof BodyLimitError) throw new RequestError(413, "The request is too large.");
+    throw new RequestError(400, "The profile contains invalid JSON.");
+  }
+}
+
+export async function readUpstreamJson(response: Response): Promise<unknown> {
+  if (!response.body) throw new Error("The upstream response has no JSON body");
+  if (Number(response.headers.get("content-length")) > UPSTREAM_BODY_LIMIT) {
+    void response.body.cancel().catch(() => undefined);
+    throw new BodyLimitError("The upstream response is too large");
+  }
+  return readBoundedJson(response.body, UPSTREAM_BODY_LIMIT);
+}
+
+async function readBoundedJson(stream: ReadableStream<Uint8Array>, limit: number): Promise<unknown> {
+  const reader = stream.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
   let body = "";
@@ -57,16 +78,13 @@ export async function readJson(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > BODY_LIMIT) {
-        void reader.cancel().catch(() => undefined);
-        throw new RequestError(413, "The request is too large.");
-      }
+      if (size > limit) throw new BodyLimitError("The JSON body is too large");
       body += decoder.decode(value, { stream: true });
     }
     return JSON.parse(body + decoder.decode()) as unknown;
   } catch (error) {
-    if (error instanceof RequestError) throw error;
-    throw new RequestError(400, "The profile contains invalid JSON.");
+    void reader.cancel().catch(() => undefined);
+    throw error;
   } finally {
     reader.releaseLock();
   }

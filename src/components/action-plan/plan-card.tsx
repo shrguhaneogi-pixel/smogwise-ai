@@ -20,7 +20,7 @@ function shareText(plan: Plan, place: Place) {
     `${badge}. ${forecast}`, plan.note,
     ...Object.entries(PERIODS).flatMap(([period, label]) => plan.actions
       .filter((action) => action.period === period)
-      .map((action) => `${label} · ${action.when}\n${action.what}\nWhy: ${action.why}\nImpact: ${action.impact}\nSource: ${GUIDANCE[action.source].url}`)),
+      .map((action) => `${label} · ${action.when}\n${action.what}\nWhy: ${action.why}\n${action.kind === "exposure" ? "Exposure" : "Emissions"} impact: ${action.impact}\nSource: ${GUIDANCE[action.source].url}`)),
   ].join("\n\n");
 }
 
@@ -83,7 +83,7 @@ export function PlanCard({ plan, place, profile, outdatedReason, generating, che
         <div className="plan-heading-text">
           <div className="panel-heading">
             <h2 id="plan-heading" ref={heading} tabIndex={-1}>Your daily action plan</h2>
-            {plan && <span className="badge">{PLAN_LABELS[plan.source]}</span>}
+            {plan && <span className={`badge${plan.source === "ai" ? "" : " badge--muted"}`}>{PLAN_LABELS[plan.source]}</span>}
           </div>
           <p className="section-description">
             {plan ? `Household of ${profile.householdSize} · ${COMMUTES[profile.commute]} · ${BUDGETS[profile.budget]}` : "A personalized morning, afternoon and evening routine."}

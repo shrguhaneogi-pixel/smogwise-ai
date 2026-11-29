@@ -48,6 +48,14 @@ describe("forecast integration", () => {
     expect((await getAirQuality(new Request("http://localhost/api/air-quality?latitude=200&longitude=88"))).status).toBe(400);
     expect(upstream).not.toHaveBeenCalled();
   });
+
+  it("declines an oversized upstream forecast before accepting its readings", async () => {
+    const response = Response.json({ ...payload, padding: "a".repeat(128 * 1024) });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+    const result = await getAirQuality(new Request("http://localhost/api/air-quality?latitude=20.1&longitude=86.55"));
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({ error: "The air quality forecast is temporarily unavailable." });
+  });
 });
 
 describe("location search", () => {
@@ -93,7 +101,10 @@ describe("plan generation", () => {
       const { required, properties, additionalProperties } = input.response_format.json_schema.schema;
       expect(required).toEqual(Object.keys(properties));
       expect(additionalProperties).toBe(false);
+      const context = JSON.parse(input.messages[1].content);
       expect(input.messages[1].content).not.toContain("Kolkata");
+      expect(context.profile).not.toHaveProperty("activityTime");
+      expect(context.profile).not.toHaveProperty("commuteTime");
       expect(properties.morning.enum).not.toContain("avoid-prolonged");
       const choices = {
         commuteOption: aiRequests === 1 ? "conditional_transit" : "conditional_carpool",
@@ -165,6 +176,27 @@ describe("plan generation", () => {
     expect(await (await generatePlan(request(22.59))).json()).toMatchObject({ plan: { source: "rules" } });
   });
 
+  it("keeps the rule-based plan if Groq's deadline expires", async () => {
+    vi.stubEnv("GROQ_API_KEY", "mock-key");
+    const upstream = vi.fn()
+      .mockResolvedValueOnce(Response.json(payload))
+      .mockRejectedValueOnce(new DOMException("Provider deadline elapsed", "TimeoutError"));
+    vi.stubGlobal("fetch", upstream);
+    expect(await (await generatePlan(request(23))).json()).toMatchObject({ forecast: { status: "fresh" }, plan: { source: "rules" } });
+    expect(upstream.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the rule-based plan if Groq returns an oversized body", async () => {
+    vi.stubEnv("GROQ_API_KEY", "mock-key");
+    const upstream = vi.fn()
+      .mockResolvedValueOnce(Response.json(payload))
+      .mockResolvedValueOnce(new Response(" ".repeat(128 * 1024 + 1)));
+    vi.stubGlobal("fetch", upstream);
+    expect(await (await generatePlan(request(23.01))).json()).toMatchObject({ forecast: { status: "fresh" }, plan: { source: "rules" } });
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects excess body sizes, malformed JSON and cross-site requests", async () => {
     const oversized = new Request(planUrl, { method: "POST", headers, body: "a".repeat(4097) });
     const malformed = new Request(planUrl, { method: "POST", headers, body: "{" });
@@ -172,6 +204,22 @@ describe("plan generation", () => {
     expect((await generatePlan(oversized)).status).toBe(413);
     expect((await generatePlan(malformed)).status).toBe(400);
     expect((await generatePlan(crossSite)).status).toBe(403);
+  });
+
+  it("counts UTF-8 bytes across chunks without a Content-Length header", async () => {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"padding":"'));
+        controller.enqueue(encoder.encode("é".repeat(1500)));
+        controller.enqueue(encoder.encode("é".repeat(600) + '"}'));
+        controller.close();
+      },
+    });
+    const init = { method: "POST", headers, body, duplex: "half" as const };
+    const chunked = new Request(planUrl, init);
+    expect(chunked.headers.get("content-length")).toBeNull();
+    expect((await generatePlan(chunked)).status).toBe(413);
   });
 
   it("throttles repeated requests and provides a retry interval", () => {

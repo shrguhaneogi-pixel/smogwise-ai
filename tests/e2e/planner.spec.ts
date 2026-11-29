@@ -58,7 +58,11 @@ test("keeps the mobile forecast readable and passes axe checks for the planner a
   await page.setViewportSize({ width: 320, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/air-quality?*", (route) => route.fulfill({ status: 503 }));
-  await page.goto("/");
+  const pageResponse = await page.goto("/");
+  const headers = pageResponse?.headers();
+  expect(headers?.["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers?.["content-security-policy"]).not.toContain("'unsafe-eval'");
+  expect(headers?.["x-content-type-options"]).toBe("nosniff");
   await expect(page.getByText("Live data unavailable")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
@@ -81,6 +85,9 @@ test("announces AI loading and errors and blocks sharing after a material foreca
   let failGeneration = false;
   const { promise: generation, resolve: finishGeneration } = Promise.withResolvers<void>();
   await page.route("**/api/air-quality?*", (route) => route.fulfill({ json: nextForecast }));
+  await page.route("**/api/locations?*", (route) => route.fulfill({ json: {
+    places: [{ id: 1273294, name: "Delhi", country: "India", latitude: 28.65, longitude: 77.23 }],
+  } }));
   await page.route("**/api/generate-plan", async (route) => {
     if (failGeneration) return route.fulfill({ status: 503 });
     await generation;
@@ -121,6 +128,14 @@ test("announces AI loading and errors and blocks sharing after a material foreca
   failGeneration = false;
   await page.getByRole("button", { name: "Generate my plan" }).click();
   await expect(page.getByRole("button", { name: "Share plan" })).toBeEnabled();
+
+  await page.getByRole("button", { name: /Change city/ }).click();
+  await page.getByRole("searchbox", { name: "City name" }).fill("Delhi");
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Delhi India" }).click();
+  await expect(page.getByRole("heading", { name: "Delhi, India" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share plan" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy plan" })).toHaveCount(0);
 });
 
 test("expires a dated live plan at city-local midnight", async ({ page }) => {
@@ -137,7 +152,7 @@ test("expires a dated live plan at city-local midnight", async ({ page }) => {
   await page.getByRole("button", { name: "Generate my plan" }).click();
   await expect(page.getByText("Rule-based plan", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy plan" })).toBeEnabled();
-  await page.clock.fastForward(60_000);
+  await page.clock.fastForward(31_000);
   await expect(page.getByText("This daily plan has expired.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy plan" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Share plan" })).toBeDisabled();

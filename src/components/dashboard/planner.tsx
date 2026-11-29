@@ -101,10 +101,18 @@ export function Planner() {
       setNow(seconds());
       void loadForecast(selected);
     });
-    const timer = window.setInterval(() => setNow(seconds()), 60000);
+    const untilNextMinute = () => 60000 - Date.now() % 60000;
+    let timer = window.setTimeout(updateClock, untilNextMinute());
+    function updateClock() {
+      setNow(seconds());
+      window.clearTimeout(timer);
+      timer = window.setTimeout(updateClock, untilNextMinute());
+    }
+    document.addEventListener("visibilitychange", updateClock);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", updateClock);
       forecastRequest.current?.abort();
       planRequest.current?.abort();
     };
