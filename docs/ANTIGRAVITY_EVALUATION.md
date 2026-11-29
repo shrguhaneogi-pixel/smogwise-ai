@@ -166,7 +166,7 @@ One implementation cycle addressed R-01 through R-08. The independent follow-up 
 | `npm audit --audit-level=high` | 0 reported vulnerabilities | 0 reported vulnerabilities |
 | Tracked size | 1,893,877 bytes at `0b72afa` | 1,900,091 bytes at the verified source tip `ee2c2ac`, before the report updates. Final PR tree has 1,924,828 bytes. |
 | Initial JavaScript | 7 chunks, 766,269 raw bytes, 234,735 gzip bytes | 7 chunks, 766,189 raw bytes, 234,478 gzip bytes |
-| Initial stylesheet | 1 file, 23,097 raw bytes, 6,370 gzip bytes | 1 file, 23,097 raw bytes, 6,370 gzip bytes |
+| Initial stylesheet | 1 file, 23,097 raw bytes, 6,370 gzip bytes | 1 file, 23,124 raw bytes, 6,381 gzip bytes |
 | Credentials and connectivity | Historical evidence in §2 | Git connectivity passed. Only `.env.example` is tracked. Known-format scans of tracked files and reachable history found zero matches. No exact configured Groq key appeared in 10 client scripts, the inspected API responses, the served document, or checked local logs. |
 
 Bundle totals use unique script and stylesheet references in the prerendered `index.html`, with Node `gzipSync` on each file. The earlier `971c0f5` historical bundle was 232,793 gzip bytes. The candidate improves on the resumed build by 257 bytes and is 1,685 bytes larger than that historical build. All tracked files fit below the 10 MB limit.
