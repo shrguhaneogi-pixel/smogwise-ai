@@ -9,6 +9,12 @@ export function errorResponse(message: string, status: number, headers?: Headers
   return Response.json({ error: message }, { status, headers: responseHeaders });
 }
 
+const MAX_BUCKETS = 2048;
+
+export function resetRateLimits() {
+  buckets.clear();
+}
+
 export function limitRequest(request: Request, scope: string, perClient: number, shared: number) {
   const now = Date.now();
   if (buckets.size > 1024) {
@@ -33,8 +39,16 @@ export function limitRequest(request: Request, scope: string, perClient: number,
   }
   for (const { key } of rules) {
     const bucket = buckets.get(key);
-    if (bucket && bucket.resetAt > now) bucket.used += 1;
-    else buckets.set(key, { used: 1, resetAt: now + 60000 });
+    if (bucket && bucket.resetAt > now) {
+      buckets.delete(key);
+      buckets.set(key, { used: bucket.used + 1, resetAt: bucket.resetAt });
+    } else {
+      if (buckets.size >= MAX_BUCKETS) {
+        const oldest = buckets.keys().next().value;
+        if (oldest !== undefined) buckets.delete(oldest);
+      }
+      buckets.set(key, { used: 1, resetAt: now + 60000 });
+    }
   }
   return null;
 }
@@ -44,12 +58,16 @@ const UPSTREAM_BODY_LIMIT = 128 * 1024;
 
 class BodyLimitError extends Error {}
 
-export async function readJson(request: Request): Promise<unknown> {
+export function assertJsonPostRequest(request: Request) {
   if (request.headers.get("sec-fetch-site") === "cross-site") throw new RequestError(403, "Use the SmogWise planner to generate a plan.");
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     throw new RequestError(415, "Send a JSON request.");
   }
   if (Number(request.headers.get("content-length")) > BODY_LIMIT) throw new RequestError(413, "The request is too large.");
+}
+
+export async function readJson(request: Request): Promise<unknown> {
+  assertJsonPostRequest(request);
   if (!request.body) throw new RequestError(400, "The profile is missing.");
   try {
     return await readBoundedJson(request.body, BODY_LIMIT);
