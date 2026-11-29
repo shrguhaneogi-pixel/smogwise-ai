@@ -1,0 +1,79 @@
+import { createHmac, randomBytes } from "node:crypto";
+
+const buckets = new Map<string, { used: number; resetAt: number }>();
+const throttleSalt = randomBytes(16);
+
+export function errorResponse(message: string, status: number, headers?: HeadersInit) {
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Cache-Control", "no-store");
+  return Response.json({ error: message }, { status, headers: responseHeaders });
+}
+
+export function limitRequest(request: Request, scope: string, perClient: number, shared: number) {
+  const now = Date.now();
+  if (buckets.size > 1024) {
+    for (const [key, bucket] of buckets) {
+      if (bucket.resetAt <= now) buckets.delete(key);
+    }
+  }
+  const forwarded = process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
+  const clientAddress = forwarded?.split(",")[0]?.trim().slice(0, 64);
+  const client = clientAddress ? createHmac("sha256", throttleSalt).update(clientAddress).digest("base64url") : "shared";
+  const rules = [
+    { key: `${scope}:all`, limit: shared },
+    { key: `${scope}:client:${client}`, limit: perClient },
+  ];
+  for (const { key, limit } of rules) {
+    const bucket = buckets.get(key);
+    if (bucket && bucket.resetAt > now && bucket.used >= limit) {
+      return errorResponse("Too many requests. Please try again shortly.", 429, {
+        "Retry-After": String(Math.ceil((bucket.resetAt - now) / 1000)),
+      });
+    }
+  }
+  for (const { key } of rules) {
+    const bucket = buckets.get(key);
+    if (bucket && bucket.resetAt > now) bucket.used += 1;
+    else buckets.set(key, { used: 1, resetAt: now + 60000 });
+  }
+  return null;
+}
+
+const BODY_LIMIT = 4096;
+
+export async function readJson(request: Request): Promise<unknown> {
+  if (request.headers.get("sec-fetch-site") === "cross-site") throw new RequestError(403, "Use the SmogWise planner to generate a plan.");
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    throw new RequestError(415, "Send a JSON request.");
+  }
+  if (Number(request.headers.get("content-length")) > BODY_LIMIT) throw new RequestError(413, "The request is too large.");
+  const reader = request.body?.getReader();
+  if (!reader) throw new RequestError(400, "The profile is missing.");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let body = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > BODY_LIMIT) {
+        void reader.cancel().catch(() => undefined);
+        throw new RequestError(413, "The request is too large.");
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(body + decoder.decode()) as unknown;
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
+    throw new RequestError(400, "The profile contains invalid JSON.");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export class RequestError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+  }
+}
