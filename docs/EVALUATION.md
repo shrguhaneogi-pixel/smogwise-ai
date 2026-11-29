@@ -1,15 +1,17 @@
 # SmogWise AI hardening evaluation
 
-**Release readiness — NOT READY**
+**Technical readiness — READY**
 
-The baseline was `main` at `2ac627e`, which already included the MVP through PR #1. This assessment covers the locally verified code on `codex/smogwise-hardening`. The six dimensions and priorities below are from the supplied Challenge 6 brief. Scoring and challenge-specific eligibility remain subject to the organizer's portal. [Baseline GitHub Actions run](https://github.com/shrguhaneogi-pixel/smogwise-ai/actions/runs/46236715274).
+**Competition submission readiness — NOT READY**
+
+The historical baseline was `main` at `2ac627e`. Local and remote `main` matched the release source `d42a686`, which includes all four hardening commits through PR #2. The merge tree matches the hardening tip, and the repository passed Git connectivity checks. The six dimensions and priorities below are from the supplied Challenge 6 brief. Eligibility remains subject to the organizer's portal. [Public repository](https://github.com/shrguhaneogi-pixel/smogwise-ai) · [Baseline CI](https://github.com/shrguhaneogi-pixel/smogwise-ai/actions/runs/46236715274) · [Release CI](https://github.com/shrguhaneogi-pixel/smogwise-ai/actions/runs/46242136088).
 
 ## Judging criteria
 
 | Criterion | Priority | Evidence |
 | --- | --- | --- |
 | Code Quality | High | Strict TypeScript, lint and production build passed. The rules generate a complete plan. A separate module defines eligible AI choices and assembles validated decisions. [Rules](../src/lib/recommendation-engine.ts) · [Decision layer](../src/lib/plan-personalization.ts) |
-| Problem Statement Alignment | High | The plan links modeled air quality to household-sensitive precautions, what to do, a reason and a qualitative effect. Two distinct valid mocked Groq responses chose different commute actions and kept the same required precaution. The live Groq check remains pending. [Traceability](#challenge-6-traceability) · [Route tests](../tests/integration/routes.test.ts) |
+| Problem Statement Alignment | High | The plan links modeled air quality to household-sensitive precautions and qualitative effects. Two mocked Groq responses chose different eligible commute actions with identical required precautions. A real local Groq response also passed the decision checks. [Traceability](#challenge-6-traceability) · [Route tests](../tests/integration/routes.test.ts) |
 | Security | Medium | Source review and tests verified bounded inputs and provider responses, validated choices, fixed destinations, deadlines, fallback, throttling and production headers. Hosting and broader security limitations are listed below. [Security notes](SECURITY.md) |
 | Efficiency | Medium | Forecast processing took less time on the fixed local fixture. Request counts stayed the same. The initial JavaScript increased by 1,103 gzipped bytes. [Measurements](#before-and-after) |
 | Testing | Low | 51 unit and integration tests and five browser tests passed locally. Coverage includes AQI boundaries, provider failures, invalid AI decisions, stale data, expired plans and disabled sharing. [Unit tests](../tests/unit) · [Browser tests](../tests/e2e/planner.spec.ts) |
@@ -58,7 +60,7 @@ Implementation commits are `58878e1` for AI decisions, `2dcf18a` for safety and 
 | Warm generation without a key, forecast / Groq requests | 0 / 0 | 0 / 0 |
 | Illustrative generation, forecast / Groq requests | 0 / 0 | 0 / 0 |
 
-Tests ran on Windows with Node 24.19.0, Next.js 16.4.6 and Chrome for Playwright. ESLint, strict TypeScript and the optimized production build also passed. Live Kolkata smoke testing returned a geocoded match, 24 hourly readings with current US AQI, PM2.5 and PM10, and a rule-based plan spanning all three dayparts without a Groq key.
+The hardening tests ran on Windows with Node 24.19.0, Next.js 16.4.6 and Chrome for Playwright. ESLint, strict TypeScript and the optimized production build also passed. The table preserves the hardening comparison and its original measurement method.
 
 Both JavaScript measurements sum the seven unique initial script URLs from the production HTML. Gzip totals use Node zlib defaults per file. Both timing measurements use the same 48-hour Asia/Kolkata fixture at 09:15, with 20 warmups and 50 calls per function. Normalization operates on the 48 provider rows. Window selection operates on the 24 normalized rows for the current local day. These are local function timings. Request counts use the same fixed clock and mocked providers in one process. Different hosting instances may have separate caches. Tracked size sums Git blob sizes for the revision tree.
 
@@ -70,19 +72,32 @@ The production CSP allows inline scripts and styles for the current Next.js impl
 
 ## Release handoff
 
+GitHub Actions run `46242136088` passed at `d42a686`. Vercel posted a successful commit status for that SHA. Separately, the authenticated alias lookup resolved `smogwise-ai.vercel.app` to deployment `dpl_FPFTncY9Z6W1KbLM1EbK2p3mddQJ`. The deployment record marked it production and READY, with source SHA `d42a68622bd8dbf448b795b0bade688bbe835af4`. An anonymous request returned HTTP 200. [Release CI](https://github.com/shrguhaneogi-pixel/smogwise-ai/actions/runs/46242136088) · [Vercel deployment record](https://vercel.com/shrguhaneogi-pixels-projects/smogwise-ai/FPFTncY9Z6W1KbLM1EbK2p3mddQJ) · [Production app](https://smogwise-ai.vercel.app/).
+
+The release checks passed ESLint, strict TypeScript, the local production build, 51 unit and integration tests, five Playwright tests with axe, and npm audit with zero reported vulnerabilities. The deployed source tree totals 1,827,453 tracked bytes. A pattern scan of its eight reachable commits and tracked files found zero matches. Only `.env.example` is tracked.
+
+A real local Kolkata generation returned **AI-personalized** with fresh data, an eligible usual-commute choice, an approved summary and one unchanged mandatory precaution. The plan preserved eligible actions and optional ordering. A separate local production server with the Groq key explicitly empty returned **Rule-based plan** and exactly matched the rules for its fresh forecast. Six client scripts, two API responses, the rendered document and the captured local server log stream showed zero checked credential matches. One local browser console error was counted without a page error or API failure.
+
+A clean production Chrome session verified public access, Kolkata search and selection, live US AQI, PM2.5 and PM10, the 24-row hourly forecast and chart, and household and routine inputs. One production plan request returned **AI-personalized** with fresh data, an eligible usual-commute choice, an approved explanation, valid optional ordering and one unchanged mandatory precaution. The browser displayed indoor recommendations, exposure and emissions explanations, and the summary. Copy and the text-sharing fallback worked. Keyboard focus returned to Share after closing the dialog. Editing the household invalidated the plan and disabled both controls. The page fit a 320 px viewport.
+
+Production inspection found zero checked credential matches across the HTML, six client scripts, four API responses and captured console messages. The successful smoke run counted one console error, zero page exceptions, zero failed requests and zero API errors. A separate check confirmed `/favicon.ico` returns 404. It is a cosmetic finding. Production CSP excluded `unsafe-eval` and disallowed framing, and `nosniff` was present. Vercel runtime logs were outside the public-browser inspection.
+
+The public browser separately intercepted its forecast request and returned a simulated HTTP 503. The interface reported the outage and labeled the illustrative data. The existing integration suite mocks upstream Open-Meteo and Groq failures on the server side and verifies the appropriate fallback. The browser test exercised the UI response to an HTTP failure.
+
 | Gate | Status |
 | --- | --- |
-| Local checks, public baseline repository and baseline CI | Verified |
+| Local checks, public repository and release CI | Verified at `d42a686` |
 | Existing public sample video | Verified. The 25.25-second MVP recording played anonymously in a fresh Chrome session. [Video](https://github.com/shrguhaneogi-pixel/smogwise-ai/blob/main/docs/demo.webm) · [Transcript](DEMO.md) |
-| Live Groq on the hardened revision | PENDING owner credential and live check |
-| Hardened revision on GitHub and deployed to Vercel | PENDING owner authorization, remote CI and production verification |
+| Live Groq locally and on the public domain, plus keyless fallback | Verified |
+| Successful Vercel commit deployment and public access | Verified |
+| Exact production alias-to-revision mapping | Verified via authenticated alias and deployment lookups |
+| Production browser workflow | Verified in clean Chrome |
+| Updated production recording | 75-second WebM played through its ending in Chrome. Stored outside the repository. Public video URL pending. [Production transcript](PRODUCTION_DEMO.md) |
 | Challenge eligibility and required narrative format | PENDING owner verification |
 | Narrative publication and final submission | PENDING owner authorization |
 
 The organizer's building instructions allow other AI tools in one place, while its FAQ requires Antigravity. The public submission guidance also describes both a LinkedIn narrative and a technical article plus a LinkedIn post. The owner must confirm which rules apply to Challenge 6 and check whether the existing illustrative video meets the portal's requirements. [PromptWars Virtual organizer guidance](https://promptwars.in/promptwarsVirtual.html?isExternalLinkRedirection=true).
 
-1. Set `GROQ_API_KEY` in the ignored `.env.local`, restart the app, and generate a live plan until the result shows **AI-personalized**. Review the selected routine and profile-specific explanation. Confirm the keyless path separately.
-2. Confirm tool eligibility, narrative format and media requirements in the Challenge 6 portal. Review the [draft narrative](BUILD_IN_PUBLIC.md) against those requirements.
-3. Authorize push and creation of the hardening PR to `main`. Review repository CI and authorize merge when verified.
-4. Authorize deployment. Import the repository in the Vercel dashboard, choose Next.js and `main`, and set the Groq key in the target environment. In a signed-out browser, verify the production city search, real forecasts, AI decision and sharing. Verify the keyless fallback in preview and check the demo link. [Vercel GitHub imports](https://vercel.com/docs/git/vercel-for-github).
-5. Review and authorize narrative publication and competition submission after the eligibility and production gates are satisfied.
+1. Confirm tool eligibility, narrative format and media requirements in the Challenge 6 portal. Review the [draft narrative](BUILD_IN_PUBLIC.md) and [submission pack](SUBMISSION.md) against those requirements.
+2. Authorize publication of the verified production demo and narrative, add their public links, and check they open while signed out.
+3. Authorize competition submission separately after the eligibility and publication requirements are satisfied.

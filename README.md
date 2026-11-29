@@ -4,6 +4,8 @@
 
 SmogWise AI turns a regional air quality forecast and a household’s routine into a morning, afternoon and evening action plan. Each action gives a time, a concrete step, the reasoning and the expected effect on exposure or emissions.
 
+[Open SmogWise AI](https://smogwise-ai.vercel.app/) · [Public GitHub repository](https://github.com/shrguhaneogi-pixel/smogwise-ai) · [Submission pack](docs/SUBMISSION.md)
+
 ## Run locally
 
 Requires Node.js 22.12 or newer and npm.
@@ -29,7 +31,7 @@ Read the [architecture](docs/ARCHITECTURE.md), [security notes](docs/SECURITY.md
 
 ## Demo
 
-[Watch the sample workflow](docs/demo.webm) or [read the descriptive transcript](docs/DEMO.md). This silent recording shows the original MVP with illustrative Kolkata data. The [build-in-public draft](docs/BUILD_IN_PUBLIC.md) describes the subsequent hardening work.
+[Watch the original sample workflow](docs/demo.webm) or [read the sample transcript](docs/DEMO.md). The sample uses illustrative Kolkata data. The updated production recording has a [descriptive transcript](docs/PRODUCTION_DEMO.md) and is awaiting upload. The [build-in-public draft](docs/BUILD_IN_PUBLIC.md) describes the development and verification.
 
 ## Verification
 
@@ -46,4 +48,6 @@ Vitest uses mocked Open-Meteo and Groq responses, including different AI decisio
 
 ## Deploy on Vercel
 
-After the hardening changes land on `main`, import the repository through the Vercel dashboard as a Next.js project, with `main` as the production branch. Set the server-side `GROQ_API_KEY` for each environment that should use AI. In a signed-out browser, verify city search, modeled forecasts, the **AI-personalized** badge and copy or share. Verify the fallback in a preview environment with the key absent. [Vercel GitHub imports](https://vercel.com/docs/git/vercel-for-github) · [Vercel environments](https://vercel.com/docs/deployments/environments).
+Authenticated Vercel metadata confirms that the public domain serves `d42a686` from GitHub `main`. GitHub Actions passed for that commit. The signed-out production smoke test verified live city data, AI personalization and text sharing. [Production app](https://smogwise-ai.vercel.app/) · [Passing GitHub Actions run](https://github.com/shrguhaneogi-pixel/smogwise-ai/actions/runs/46242136088) · [Verification evidence](docs/EVALUATION.md).
+
+For future releases, use the Next.js preset with `main` as the production branch and configure `GROQ_API_KEY` as a server-side variable. Verify live data and the **AI-personalized** plan in a signed-out browser. Test the keyless fallback in a separate local or preview environment. [Vercel GitHub imports](https://vercel.com/docs/git/vercel-for-github) · [Vercel environments](https://vercel.com/docs/deployments/environments).
