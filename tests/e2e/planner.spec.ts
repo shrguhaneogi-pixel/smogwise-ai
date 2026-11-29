@@ -68,7 +68,7 @@ test("uses native share when available and falls back cleanly on corrupted stora
   await expect(page.getByRole("alert")).toContainText("Enter a city name between 2 and 70 characters.");
   await page.getByRole("searchbox", { name: "City name" }).fill("Zzznowhere");
   await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByText("No cities found.")).toBeVisible();
+  await expect(page.getByText("No cities found. Try a different spelling.")).toBeVisible();
 });
 
 test("uses keyboard navigation to select a city, persists a profile and passes axe during null-AQI outage", async ({ page }) => {
