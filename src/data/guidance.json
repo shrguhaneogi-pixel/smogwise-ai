@@ -1,14 +1,32 @@
 {
   "indoor-movement": {
-    "what": "Move outdoor activity indoors",
-    "why": "Long or intense outdoor activity increases how much polluted air you breathe. This matters especially for people more sensitive to particle pollution.",
-    "impact": "Less outdoor exertion during higher pollution can reduce particle exposure.",
+    "what": "Move or postpone outdoor physical activity",
+    "why": "Choose a cooler, cleaner indoor setting when conditions allow. If an essential trip cannot wait, keep outdoor exertion low.",
+    "impact": "Avoiding outdoor exertion during very high pollution can reduce particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "shorten-activity": {
-    "what": "Keep essential outdoor time brief",
-    "why": "Shorter and less intense activity can limit exposure when particle pollution is elevated.",
+    "what": "Make outdoor activity shorter and less strenuous",
+    "why": "If your household includes people sensitive to particle pollution, take more breaks and limit how long they spend exerting themselves outdoors.",
     "impact": "Spending less time outdoors and breathing less heavily can reduce exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
+  "reduce-prolonged": {
+    "what": "Reduce prolonged or strenuous outdoor activity",
+    "why": "Take more breaks or shorten a workout or active outing. Heavy breathing and longer exposure can increase the amount of pollution you breathe.",
+    "impact": "Less intense or shorter outdoor activity can reduce particle exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
+  "avoid-prolonged": {
+    "what": "Avoid prolonged or strenuous outdoor activity",
+    "why": "Move or postpone a long workout or active outing where practical. Keep exertion low if an essential trip cannot wait.",
+    "impact": "Reducing heavy breathing and time outdoors can limit particle exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
+  "hazardous-sensitive": {
+    "what": "Postpone outdoor physical activity and keep indoor effort low",
+    "why": "For sensitive household members, use a cooler, cleaner indoor setting and avoid smoke. If home is too hot or smoky, follow local advice on suitable indoor spaces.",
+    "impact": "Avoiding outdoor exertion and indoor smoke can reduce particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "check-outdoors": {
@@ -47,12 +65,6 @@
     "impact": "An active trip can avoid vehicle emissions when it replaces a drive and conditions suit the activity.",
     "kind": "emissions", "source": "transport"
   },
-  "active-commute-pollution": {
-    "what": "Use public transport for more of your route if practical",
-    "why": "Reducing intense outdoor exertion during elevated pollution can limit how much polluted air you breathe.",
-    "impact": "A shorter active leg can reduce exposure during the commute.",
-    "kind": "exposure", "source": "airnow"
-  },
   "combine-errands": {
     "what": "Combine essential errands into one trip",
     "why": "Planning stops together can avoid separate journeys and extra driving.",
@@ -85,7 +97,7 @@
   },
   "ventilation": {
     "what": "Check outdoor conditions before opening windows",
-    "why": "Ventilation can clear indoor pollutants when outdoor air and weather permit. Open windows can bring in pollution during a smog peak.",
+    "why": "Balance outdoor pollution with indoor heat and cooking fumes. Ventilate when conditions permit, use an outdoor-vented hood if available, and seek a cooler indoor space if home becomes too hot.",
     "impact": "Well-timed ventilation can clear indoor fumes while limiting entry of outdoor pollution.",
     "kind": "exposure", "source": "cooking"
   }

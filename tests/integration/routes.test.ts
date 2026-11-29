@@ -94,7 +94,7 @@ describe("plan generation", () => {
       expect(required).toEqual(Object.keys(properties));
       expect(additionalProperties).toBe(false);
       expect(input.messages[1].content).not.toContain("Kolkata");
-      expect(properties.morning.enum).not.toContain("indoor-movement");
+      expect(properties.morning.enum).not.toContain("avoid-prolonged");
       const choices = {
         commuteOption: aiRequests === 1 ? "conditional_transit" : "conditional_carpool",
         morning: "keep_current_commute", afternoon: "keep_rule_order", evening: "keep_rule_order",
@@ -119,7 +119,7 @@ describe("plan generation", () => {
   it("rejects unknown choices and attempts to rank a required action", async () => {
     vi.stubEnv("GROQ_API_KEY", "mock-key");
     const choices = {
-      commuteOption: "conditional_transit", morning: "indoor-movement", afternoon: "keep_rule_order",
+      commuteOption: "conditional_transit", morning: "avoid-prolonged", afternoon: "keep_rule_order",
       evening: "keep_rule_order", summaryFact: "budget", tradeoff: "commute",
     };
     const upstream = vi.fn().mockImplementation(async (url: URL | string) => {

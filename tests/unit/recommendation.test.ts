@@ -8,20 +8,39 @@ import { planSchema } from "@/lib/schemas";
 const now = DEMO_FORECAST.fetchedAt;
 
 describe("recommendation rules", () => {
-  it("picks indoor exercise, a practical commute default and no-cost indoor steps", () => {
+  it("picks exposure precautions, a practical commute default and no-cost indoor steps", () => {
     const result = selectActions(DEFAULT_PROFILE, DEMO_FORECAST, now);
-    expect(result.map(({ id }) => id)).toEqual(["indoor-movement", "keep_current_commute", "cooking-low-smoke", "ventilation"]);
-    expect(result[0]).toMatchObject({ when: "7:00 AM", period: "morning", kind: "exposure" });
+    expect(result.map(({ id }) => id)).toEqual(["avoid-prolonged", "keep_current_commute", "cooking-low-smoke", "ventilation"]);
+    expect(result[0]).toMatchObject({ when: "7:00 AM", period: "morning", kind: "exposure", required: true });
     expect(result[1].impact).not.toMatch(/\d/);
     expect(planSchema.parse(buildPlan(result, DEMO_FORECAST)).source).toBe("demo");
   });
 
-  it("treats children and older adults as sensitive at the same modeled level", () => {
-    const forecast = { ...DEMO_FORECAST, hours: DEMO_FORECAST.hours.map((reading) => ({ ...reading, aqi: 101 })) };
+  it.each([
+    [100, "check-outdoors", "check-outdoors"],
+    [101, "check-outdoors", "shorten-activity"],
+    [150, "check-outdoors", "shorten-activity"],
+    [151, "reduce-prolonged", "avoid-prolonged"],
+    [200, "reduce-prolonged", "avoid-prolonged"],
+    [201, "avoid-prolonged", "indoor-movement"],
+    [300, "avoid-prolonged", "indoor-movement"],
+    [301, "indoor-movement", "hazardous-sensitive"],
+  ])("applies AQI %i precautions for general and sensitive households", (aqi, general, sensitive) => {
+    const forecast = { ...DEMO_FORECAST, hours: DEMO_FORECAST.hours.map((reading) => ({ ...reading, aqi })) };
     const adultProfile = { ...DEFAULT_PROFILE, children: false, olderAdults: false };
-    expect(selectActions(adultProfile, forecast, now)[0].id).toBe("check-outdoors");
-    expect(selectActions({ ...adultProfile, olderAdults: true }, forecast, now)[0].id).toBe("indoor-movement");
-    expect(selectActions(DEFAULT_PROFILE, forecast, now)[0].id).toBe("indoor-movement");
+    expect(selectActions(adultProfile, forecast, now)[0].id).toBe(general);
+    expect(selectActions({ ...adultProfile, olderAdults: true }, forecast, now)[0].id).toBe(sensitive);
+    expect(selectActions(DEFAULT_PROFILE, forecast, now)[0].id).toBe(sensitive);
+  });
+
+  it("protects a sensitive household during current hazardous conditions even without outdoor plans", () => {
+    const profile = { ...DEFAULT_PROFILE, activity: "none", commute: "home" } as const;
+    const forecast = { ...DEMO_FORECAST, status: "fresh", current: { ...DEMO_FORECAST.current!, aqi: 301 } } as const;
+    const actions = selectActions(profile, forecast, now);
+    expect(actions[0]).toMatchObject({ id: "hazardous-sensitive", required: true });
+    expect(actions[0].why).toContain("too hot or smoky");
+    expect(actions.find(({ id }) => id === "ventilation")?.why).toContain("indoor heat and cooking fumes");
+    expect(planSchema.parse(buildPlan(actions, forecast)).source).toBe("rules");
   });
 
   it("keeps all dayparts and adapts to existing equipment and commute", () => {

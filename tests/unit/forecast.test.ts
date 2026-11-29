@@ -33,6 +33,13 @@ describe("modeled forecast", () => {
     expect(result.current?.aqi).toBe(178);
   });
 
+  it("uses the hourly snapshot, with its timestamp, when the provider current snapshot is empty", () => {
+    const result = normalizeForecast({
+      ...payload, current: { time: fetchedAt + 900, us_aqi: null, pm2_5: null, pm10: null },
+    }, fetchedAt + 900);
+    expect(result.current).toEqual({ time: fetchedAt, aqi: 178, pm25: null, pm10: null });
+  });
+
   it("rejects invalid alignment, timezone and old day data", () => {
     expect(() => normalizeForecast({ ...payload, hourly: { ...payload.hourly, pm10: [88] } }, fetchedAt)).toThrow();
     expect(() => normalizeForecast({ ...payload, timezone: "Invalid/Zone" }, fetchedAt)).toThrow();
@@ -51,5 +58,14 @@ describe("modeled forecast", () => {
     expect(lowerWindow({ ...DEMO_FORECAST, hours: hours.map((hour) => ({ ...hour, aqi: 151 })) }, fetchedAt)).toBeNull();
     expect(lowerWindow({ ...DEMO_FORECAST, hours: hours.slice(7, 8) }, fetchedAt)).toBeNull();
     expect(readingAtClock({ ...DEMO_FORECAST, status: "fresh" }, "07:00", fetchedAt)).toBeUndefined();
+  });
+
+  it("matches the scheduled minute and uses complete future hours for ventilation windows", () => {
+    const forecast = { ...DEMO_FORECAST, status: "fresh" } as const;
+    expect(readingAtClock(forecast, "09:15", fetchedAt + 15 * 60)?.time).toBe(fetchedAt);
+    expect(readingAtClock(forecast, "09:15", fetchedAt + 16 * 60)).toBeUndefined();
+    expect(readingAtClock(forecast, "09:45", fetchedAt + 16 * 60)?.time).toBe(fetchedAt);
+    const readings = hours.slice(9, 13).map((reading, index) => ({ ...reading, aqi: 40 + index * 20 }));
+    expect(lowerWindow({ ...forecast, hours: readings }, fetchedAt + 1800)?.start).toBe(fetchedAt + 3600);
   });
 });

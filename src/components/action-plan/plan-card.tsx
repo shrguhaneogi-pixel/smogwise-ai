@@ -24,18 +24,23 @@ function shareText(plan: Plan, place: Place) {
   ].join("\n\n");
 }
 
-export function PlanCard({ plan, place, profile, changed, generating }: {
+export function PlanCard({ plan, place, profile, outdatedReason, generating, checkingForecast, checkShareDate }: {
   plan: Plan | null;
   place: Place;
   profile: Profile;
-  changed: boolean;
+  outdatedReason?: string;
   generating: boolean;
+  checkingForecast: boolean;
+  checkShareDate: () => boolean;
 }) {
-  const [shareOpen, setShareOpen] = useState(false);
+  const [sharedPlan, setSharedPlan] = useState<Plan | null>(null);
   const [feedbackState, setFeedbackState] = useState<{ plan: Plan | null; message: string }>({ plan: null, message: "" });
   const returnFocus = useRef<HTMLElement | null>(null);
-  const feedback = feedbackState.plan === plan ? feedbackState.message : "";
-  const text = plan ? shareText(plan, place) : "";
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const shareOpen = !!plan && sharedPlan === plan && !outdatedReason;
+  const canShare = !!plan && !outdatedReason && !generating && !checkingForecast;
+  const feedback = !outdatedReason && feedbackState.plan === plan ? feedbackState.message : "";
+  const text = plan && canShare ? shareText(plan, place) : "";
 
   function setFeedback(message: string) {
     setFeedbackState({ plan, message });
@@ -43,10 +48,11 @@ export function PlanCard({ plan, place, profile, changed, generating }: {
 
   function openShare() {
     if (!shareOpen) returnFocus.current = document.activeElement as HTMLElement;
-    setShareOpen(true);
+    setSharedPlan(plan);
   }
 
   async function copy() {
+    if (!canShare || !checkShareDate()) return;
     try {
       await navigator.clipboard.writeText(text);
       setFeedback("Plan copied.");
@@ -57,6 +63,7 @@ export function PlanCard({ plan, place, profile, changed, generating }: {
   }
 
   async function share() {
+    if (!canShare || !checkShareDate()) return;
     if (!navigator.share) {
       setFeedback("");
       openShare();
@@ -71,11 +78,11 @@ export function PlanCard({ plan, place, profile, changed, generating }: {
   }
 
   return (
-    <section className="panel plan-card" id="action-plan" aria-labelledby="plan-heading" aria-busy={generating}>
+    <section className="panel plan-card" id="action-plan" aria-labelledby="plan-heading">
       <div className="plan-heading">
         <div className="plan-heading-text">
           <div className="panel-heading">
-            <h2 id="plan-heading">Your daily action plan</h2>
+            <h2 id="plan-heading" ref={heading} tabIndex={-1}>Your daily action plan</h2>
             {plan && <span className="badge">{PLAN_LABELS[plan.source]}</span>}
           </div>
           <p className="section-description">
@@ -84,18 +91,19 @@ export function PlanCard({ plan, place, profile, changed, generating }: {
         </div>
         {plan && (
           <div className="share-actions">
-            <Button variant="outline" onClick={share}><Share2 aria-hidden="true" size={16} /> Share plan</Button>
-            <Button variant="outline" onClick={copy}><Clipboard aria-hidden="true" size={16} /> Copy plan</Button>
+            <Button variant="outline" onClick={share} disabled={!canShare}><Share2 aria-hidden="true" size={16} /> Share plan</Button>
+            <Button variant="outline" onClick={copy} disabled={!canShare}><Clipboard aria-hidden="true" size={16} /> Copy plan</Button>
           </div>
         )}
       </div>
-      <p role="status" className="sr-only">{generating ? "Generating your action plan." : plan ? `${PLAN_LABELS[plan.source]} ready.` : ""}</p>
+      <p role="status" className="sr-only">{generating ? "Generating your action plan." : plan && !outdatedReason ? `${PLAN_LABELS[plan.source]} ready.` : ""}</p>
       {feedback && !shareOpen && <p className="plan-feedback" role="status"><ClipboardCheck aria-hidden="true" size={16} /> {feedback}</p>}
-      {changed && <p className="plan-note" role="status">Your profile has changed. Generate a new plan to apply your edits.</p>}
+      {outdatedReason && <p className="plan-note plan-outdated" role="status">{outdatedReason} Generate a new plan before sharing or copying.</p>}
       {plan ? (
         <>
-          <p className="plan-note">{plan.forecastStatus === "unavailable" || plan.forecastStatus === "stale" ? "A fresh forecast is unavailable. This plan uses general guidance." : plan.note}</p>
-          <div className="periods">
+          {plan.forecastStatus === "unavailable" || plan.forecastStatus === "stale" ? <p className="plan-note">A fresh forecast is unavailable. This plan uses general guidance.</p> : null}
+          <p className="plan-note">{plan.note}</p>
+          <div className="periods" aria-busy={generating}>
             {(Object.keys(PERIODS) as Period[]).map((period) => {
               const Icon = PERIOD_ICONS[period];
               return (
@@ -106,7 +114,7 @@ export function PlanCard({ plan, place, profile, changed, generating }: {
                       <li key={action.id}>
                         <div className="action-main"><p className="action-time">{action.when}</p><h4>{action.what}</h4></div>
                         <div className="action-why"><strong>Why</strong><p>{action.why}</p></div>
-                        <div className="action-impact"><strong>Impact</strong><p>{action.impact}</p><a href={GUIDANCE[action.source].url}>{GUIDANCE[action.source].label} <ArrowUpRight aria-hidden="true" size={12} /></a></div>
+                        <div className="action-impact"><strong>{action.kind === "exposure" ? "Exposure impact" : "Emissions impact"}</strong><p>{action.impact}</p><a href={GUIDANCE[action.source].url}>{GUIDANCE[action.source].label} <ArrowUpRight aria-hidden="true" size={12} /></a></div>
                       </li>
                     ))}
                   </ul>
@@ -116,20 +124,22 @@ export function PlanCard({ plan, place, profile, changed, generating }: {
           </div>
         </>
       ) : <div className="plan-empty"><ListChecks aria-hidden="true" size={32} /><p>{generating ? "Building your clean-air routine…" : "Set your profile and generate a plan to see what to do today."}</p></div>}
-      <Dialog.Root open={shareOpen} onOpenChange={setShareOpen}>
+      <Dialog.Root open={shareOpen} onOpenChange={(open) => { if (!open) setSharedPlan(null); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="dialog-overlay" />
           <Dialog.Content className="dialog-panel" onCloseAutoFocus={(event) => {
             event.preventDefault();
-            returnFocus.current?.focus();
+            const trigger = returnFocus.current;
+            if (trigger?.isConnected && !trigger.matches(":disabled")) trigger.focus();
+            else heading.current?.focus();
           }}>
             <div className="dialog-heading">
               <Dialog.Title>Share your action plan</Dialog.Title>
               <Dialog.Close asChild><Button variant="plain" aria-label="Close share dialog"><X aria-hidden="true" size={20} /></Button></Dialog.Close>
             </div>
             <Dialog.Description>{feedback || "Copy this text to share with your household or community."}</Dialog.Description>
-            <textarea className="share-text" value={text} readOnly aria-label="Shareable plan text" rows={8} onFocus={(event) => event.currentTarget.select()} />
-            <Button onClick={copy}><Clipboard aria-hidden="true" size={16} /> Copy text</Button>
+            <textarea className="share-text" value={text} readOnly disabled={!canShare} aria-label="Shareable plan text" rows={8} onFocus={(event) => event.currentTarget.select()} />
+            <Button onClick={copy} disabled={!canShare}><Clipboard aria-hidden="true" size={16} /> Copy text</Button>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

@@ -5,10 +5,11 @@ import type { Forecast, Place } from "@/lib/schemas";
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
-export function AirCard({ place, forecast, pending, unavailable, onRefresh }: {
+export function AirCard({ place, forecast, pending, generating, unavailable, onRefresh }: {
   place: Place;
   forecast: Forecast | null;
   pending: boolean;
+  generating: boolean;
   unavailable: boolean;
   onRefresh: () => void;
 }) {
@@ -20,7 +21,7 @@ export function AirCard({ place, forecast, pending, unavailable, onRefresh }: {
   const status = forecast?.status === "demo" ? "Illustrative data" : forecast?.status === "stale" ? "Cached estimate" : forecast ? "Modeled estimate" : pending ? "Loading forecast" : "Unavailable";
 
   return (
-    <section className="panel air-card" aria-labelledby="city-heading" aria-busy={pending}>
+    <section className="panel air-card" aria-labelledby="city-heading">
       <div className="panel-heading air-heading">
         <h2 id="city-heading"><MapPin aria-hidden="true" size={22} /> {place.name}, {place.country}</h2>
         <span className={`badge ${forecast?.status === "stale" || unavailable ? "badge--muted" : ""}`}>{status}</span>
@@ -43,8 +44,8 @@ export function AirCard({ place, forecast, pending, unavailable, onRefresh }: {
         <div><dt>PM<sub>10</sub></dt><dd>{forecast?.current?.pm10 != null ? <><strong>{number.format(forecast.current.pm10)}</strong> µg/m³</> : "Unavailable"}</dd></div>
       </dl>
       <div className="reading-detail">
-        <span>{unavailable ? "Live data unavailable" : pending ? "Checking live conditions…" : forecast?.current && forecast.status !== "demo" ? `Estimate at ${formatHour(forecast.current.time, forecast.timezone)} local time` : "Sample concentrations"}</span>
-        {forecast?.status !== "demo" || unavailable ? <Button variant="plain" className="refresh-button" onClick={onRefresh} disabled={pending}><RefreshCw aria-hidden="true" size={14} /> Refresh</Button> : null}
+        <span role="status">{pending ? "Checking live conditions…" : unavailable ? "Live data unavailable" : forecast?.current && forecast.status !== "demo" ? `Estimate at ${formatHour(forecast.current.time, forecast.timezone)} local time` : forecast?.status === "demo" ? "Sample concentrations" : "Current estimate unavailable"}</span>
+        {forecast?.status !== "demo" || unavailable ? <Button variant="plain" className="refresh-button" onClick={onRefresh} disabled={pending || generating}><RefreshCw aria-hidden="true" size={14} /> Refresh</Button> : null}
       </div>
     </section>
   );

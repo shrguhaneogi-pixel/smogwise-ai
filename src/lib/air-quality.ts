@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { localDate } from "./forecast";
+import { localDate, localDateFormatter } from "./forecast";
 import { placeSchema, type Forecast, type Reading } from "./schemas";
 
 const timestamp = z.number().int().positive();
@@ -29,14 +29,15 @@ const pending = new Map<string, Promise<Forecast>>();
 
 export function normalizeForecast(input: unknown, now: number): Forecast {
   const { current, hourly, timezone } = payloadSchema.parse(input);
-  const day = localDate(now, timezone);
+  const dateOf = localDateFormatter(timezone);
+  const day = dateOf(now);
   for (const column of [hourly.us_aqi, hourly.pm2_5, hourly.pm10]) {
     if (column && column.length !== hourly.time.length) throw new Error("Forecast columns do not align");
   }
   const hours = hourly.time.map((time, index): Reading => ({
     time, aqi: hourly.us_aqi?.[index] ?? null,
     pm25: hourly.pm2_5?.[index] ?? null, pm10: hourly.pm10?.[index] ?? null,
-  })).filter(({ time }) => localDate(time, timezone) === day).sort((a, b) => a.time - b.time);
+  })).filter(({ time }) => dateOf(time) === day).sort((a, b) => a.time - b.time);
 
   if (!hours.length || hours.length > 26 || new Set(hours.map(({ time }) => time)).size !== hours.length) {
     throw new Error("Forecast has no usable current-day timeline");
@@ -44,7 +45,8 @@ export function normalizeForecast(input: unknown, now: number): Forecast {
 
   const currentHour = hours.find(({ time }) => time <= now && time + 3600 > now) ?? null;
   if (!currentHour) throw new Error("Forecast does not cover the current hour");
-  const estimate = current && current.time <= now + 300 && current.time >= now - 3600 ? {
+  const estimate = current && current.time <= now + 300 && current.time >= now - 3600 && dateOf(current.time) === day &&
+    (current.us_aqi != null || current.pm2_5 != null || current.pm10 != null) ? {
     time: current.time, aqi: current.us_aqi ?? null, pm25: current.pm2_5 ?? null, pm10: current.pm10 ?? null,
   } : currentHour;
 
