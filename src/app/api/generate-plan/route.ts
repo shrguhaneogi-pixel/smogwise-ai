@@ -1,6 +1,6 @@
 import { getForecast } from "@/lib/air-quality";
 import { personalize } from "@/lib/ai-service";
-import { assertJsonPostRequest, errorResponse, limitRequest, readJson, RequestError } from "@/lib/api";
+import { errorResponse, limitRequest, readJson, RequestError } from "@/lib/api";
 import { DEMO_FORECAST } from "@/lib/forecast";
 import { buildPlan, selectActions } from "@/lib/recommendation-engine";
 import { plannerRequestSchema } from "@/lib/schemas";
@@ -8,11 +8,10 @@ import { plannerRequestSchema } from "@/lib/schemas";
 export const maxDuration = 20;
 
 export async function POST(request: Request) {
-  try {
-    assertJsonPostRequest(request);
-    const limited = limitRequest(request, "plan", 8, 25);
-    if (limited) return limited;
+  const limited = limitRequest(request, "plan", 8, 25);
+  if (limited) return limited;
 
+  try {
     const parsed = plannerRequestSchema.safeParse(await readJson(request));
     if (!parsed.success) return errorResponse("Check your city and lifestyle profile.", 400);
     const { place, profile, mode } = parsed.data;

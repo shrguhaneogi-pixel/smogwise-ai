@@ -38,7 +38,7 @@ export const PERIODS: Record<Period, string> = {
 };
 
 export const GUIDANCE = {
-  airnow: { label: "AirNow (PDF)", url: "https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf" },
+  airnow: { label: "AirNow", url: "https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf" },
   indoor: { label: "EPA indoor air", url: "https://www.epa.gov/indoor-air-quality-iaq/sources-indoor-particulate-matter-pm" },
   cooking: { label: "EPA cooking guidance", url: "https://www.epa.gov/indoor-air-quality-iaq/strategies-improving-indoor-air-quality-while-cooking-infographic" },
   filtration: { label: "EPA air cleaners", url: "https://www.epa.gov/indoor-air-quality-iaq/guide-air-cleaners-home" },

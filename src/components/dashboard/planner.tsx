@@ -240,7 +240,7 @@ export function Planner() {
       </main>
       <footer className="shell site-footer">
         <p><strong>Model &amp; data</strong> Regional estimates from <a href={OPEN_METEO_URL}>Open-Meteo</a> and <a href={CAMS_URL}>Copernicus CAMS</a>. Conditions can vary locally.</p>
-        <nav aria-label="Guidance sources"><a href={GUIDANCE.airnow.url}>AQI guidance (PDF)</a><a href={GUIDANCE.indoor.url}>Indoor air guidance</a></nav>
+        <nav aria-label="Guidance sources"><a href={GUIDANCE.airnow.url}>AQI guidance</a><a href={GUIDANCE.indoor.url}>Indoor air guidance</a></nav>
       </footer>
     </>
   );
