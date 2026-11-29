@@ -1,6 +1,8 @@
 # SmogWise AI hardening evaluation
 
-**Technical readiness — READY**
+This report preserves the hardening and production verification of `d42a686`. The current optimization candidate and production mapping are recorded in the [competition optimization audit](ANTIGRAVITY_EVALUATION.md).
+
+**Technical readiness at the verified release revision — READY**
 
 **Competition submission readiness — NOT READY**
 
