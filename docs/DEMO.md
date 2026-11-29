@@ -1,6 +1,6 @@
 # Demo transcript
 
-[Download the silent SmogWise AI demo](demo.webm).
+This recording shows the original illustrative workflow. It predates the hardening changes. [Download the silent SmogWise AI demo](demo.webm).
 
 1. The SmogWise AI dashboard opens. The city picker opens at the top right with a **City name** search field and the option **Try illustrative Kolkata data**.
 2. Selecting the illustrative option displays Kolkata’s sample US AQI of 178, labeled **Unhealthy**, sample PM2.5 of 94 µg/m³ and PM10 of 142 µg/m³. The hourly chart shows a relative dip around 3–5 PM. Its note advises checking local conditions. These are example values for the demonstration.
