@@ -40,9 +40,64 @@ describe("modeled forecast", () => {
     expect(result.current).toEqual({ time: fetchedAt, aqi: 178, pm25: null, pm10: null });
   });
 
-  it("rejects invalid alignment, timezone and old day data", () => {
+  it("rounds floating-point us_aqi readings and preserves currentHour.aqi when current.us_aqi is null", () => {
+    const floatPayload = {
+      timezone,
+      current: { time: fetchedAt, us_aqi: 177.6, pm2_5: 94.2, pm10: null },
+      hourly: {
+        time: hours.map(({ time }) => time),
+        us_aqi: hours.map(({ aqi }) => (aqi === null ? null : aqi + 0.4)),
+      },
+    };
+    const rounded = normalizeForecast(floatPayload, fetchedAt);
+    expect(rounded.current?.aqi).toBe(178);
+    expect(rounded.hours[9].aqi).toBe(178);
+
+    const partialCurrent = normalizeForecast({
+      ...payload,
+      current: { time: fetchedAt, us_aqi: null, pm2_5: 54.6, pm10: null },
+    }, fetchedAt);
+    expect(partialCurrent.current).toEqual({ time: fetchedAt, aqi: 178, pm25: 54.6, pm10: null });
+
+    const nullCurrent = normalizeForecast({ ...payload, current: null }, fetchedAt);
+    expect(nullCurrent.current?.aqi).toBe(178);
+  });
+
+  it("handles 23-hour and 25-hour DST days and rejects >26 hours or duplicate timestamps", () => {
+    const springStart = Date.parse("2026-03-08T00:00:00-05:00") / 1000;
+    const springHours = Array.from({ length: 23 }, (_, i) => springStart + i * 3600);
+    const spring = normalizeForecast({
+      timezone: "America/New_York",
+      hourly: { time: springHours, us_aqi: springHours.map(() => 65) },
+    }, springStart + 10 * 3600);
+    expect(spring.hours).toHaveLength(23);
+    expect(spring.localDate).toBe("2026-03-08");
+
+    const fallStart = Date.parse("2026-11-01T00:00:00-04:00") / 1000;
+    const fallHours = Array.from({ length: 25 }, (_, i) => fallStart + i * 3600);
+    const fall = normalizeForecast({
+      timezone: "America/New_York",
+      hourly: { time: fallHours, us_aqi: fallHours.map((_, i) => 50 + i) },
+    }, fallStart + 10 * 3600);
+    expect(fall.hours).toHaveLength(25);
+    expect(fall.localDate).toBe("2026-11-01");
+
+    expect(() => normalizeForecast({
+      timezone: "America/New_York",
+      hourly: { time: [...fallHours, fallStart + 1800, fallStart + 5400], us_aqi: Array(27).fill(50) },
+    }, fallStart + 10 * 3600)).toThrow();
+
+    expect(() => normalizeForecast({
+      ...payload,
+      hourly: { time: [fetchedAt, fetchedAt], us_aqi: [100, 100] },
+    }, fetchedAt)).toThrow();
+  });
+
+  it("rejects invalid alignment, timezone, out-of-range AQI and old day data", () => {
     expect(() => normalizeForecast({ ...payload, hourly: { ...payload.hourly, pm10: [88] } }, fetchedAt)).toThrow();
     expect(() => normalizeForecast({ ...payload, timezone: "Invalid/Zone" }, fetchedAt)).toThrow();
+    expect(() => normalizeForecast({ ...payload, current: { time: fetchedAt, us_aqi: -1 } }, fetchedAt)).toThrow();
+    expect(() => normalizeForecast({ ...payload, current: { time: fetchedAt, us_aqi: 3001 } }, fetchedAt)).toThrow();
     expect(() => normalizeForecast(payload, fetchedAt + 86400)).toThrow();
   });
 

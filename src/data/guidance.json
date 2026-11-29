@@ -1,44 +1,44 @@
 {
   "indoor-movement": {
     "what": "Move or postpone outdoor physical activity",
-    "why": "Choose a cooler, cleaner indoor setting when conditions allow. If an essential trip cannot wait, keep outdoor exertion low.",
+    "why": "Choose a cleaner indoor setting and skip outdoor exercise during severe winter smog or inversion peaks. If an essential trip cannot wait, keep exertion low and wear a well-fitted N95, KF94, or FFP2 mask.",
     "impact": "Avoiding outdoor exertion during very high pollution can reduce particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "shorten-activity": {
     "what": "Make outdoor activity shorter and less strenuous",
-    "why": "If your household includes people sensitive to particle pollution, take more breaks and limit how long they spend exerting themselves outdoors.",
+    "why": "If your household includes people sensitive to particle pollution, take more breaks, limit time outdoors, and watch for morning or evening winter smog buildup.",
     "impact": "Spending less time outdoors and breathing less heavily can reduce exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "reduce-prolonged": {
     "what": "Reduce prolonged or strenuous outdoor activity",
-    "why": "Take more breaks or shorten a workout or active outing. Heavy breathing and longer exposure can increase the amount of pollution you breathe.",
+    "why": "Take more breaks or shorten a workout or active outing, especially during morning or evening winter pollution peaks. Heavy breathing increases the particles you inhale.",
     "impact": "Less intense or shorter outdoor activity can reduce particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "avoid-prolonged": {
     "what": "Avoid prolonged or strenuous outdoor activity",
-    "why": "Move or postpone a long workout or active outing where practical. Keep exertion low if an essential trip cannot wait.",
+    "why": "Move or postpone a long workout or active outing during heavy winter smog where practical. Keep exertion low and consider a well-fitted N95 or KF94 mask if an essential trip cannot wait.",
     "impact": "Reducing heavy breathing and time outdoors can limit particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "hazardous-sensitive": {
     "what": "Postpone outdoor physical activity and keep indoor effort low",
-    "why": "For sensitive household members, use a cooler, cleaner indoor setting and avoid smoke. If home is too hot or smoky, follow local advice on suitable indoor spaces.",
+    "why": "For sensitive household members, use a cleaner indoor setting, avoid wood, trash, or indoor smoke, and wear a well-fitted N95 or KF94 mask for unavoidable trips. If home is too hot or smoky, follow local advice on suitable indoor spaces.",
     "impact": "Avoiding outdoor exertion and indoor smoke can reduce particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "check-outdoors": {
     "what": "Check local air quality before heading out",
-    "why": "Outdoor pollution changes by hour and location. Local advisories can reflect conditions that a regional model misses.",
+    "why": "Winter smog and outdoor pollution shift by hour and neighborhood, especially around morning and evening inversions. Local advisories can reflect street-level spikes that a regional model misses.",
     "impact": "Checking conditions helps you avoid higher-pollution periods.",
     "kind": "exposure", "source": "airnow"
   },
   "keep_current_commute": {
     "what": "Keep your usual commute if a shared option is impractical",
     "why": "A bus, train or existing carpool is useful only if it fits your route, schedule and budget.",
-    "impact": "If you drive, avoiding unnecessary idling and grouping stops can cut fuel use and exhaust.",
+    "impact": "Avoiding unnecessary idling, cold-start short hops, and extra trips can cut fuel use and local exhaust.",
     "kind": "emissions", "source": "transport"
   },
   "conditional_transit": {
@@ -53,6 +53,12 @@
     "impact": "Joining a trip that is already happening can avoid a separate private vehicle journey.",
     "kind": "emissions", "source": "transport"
   },
+  "conditional_remote_or_shift": {
+    "what": "Shift active travel to cleaner hours or use filtered transit",
+    "why": "When smog spikes along busy roads, moving a walk or ride away from rush-hour inversions or taking transit or working remotely avoids heavy roadside breathing.",
+    "impact": "Shifting or using shared transit avoids heavy particle inhalation while keeping private driving low.",
+    "kind": "emissions", "source": "transport"
+  },
   "transit": {
     "what": "Keep the public transport commute",
     "why": "A shared journey can carry more people with fewer individual vehicle trips.",
@@ -61,44 +67,62 @@
   },
   "active-commute": {
     "what": "Check conditions for your walk or cycle",
-    "why": "Walking and cycling avoid tailpipe emissions. Pollution and exertion still matter along the route.",
+    "why": "Walking and cycling avoid tailpipe emissions. Pollution, roadside exhaust and exertion still matter along the route.",
     "impact": "An active trip can avoid vehicle emissions when it replaces a drive and conditions suit the activity.",
     "kind": "emissions", "source": "transport"
   },
+  "motorbike-respirator": {
+    "what": "Protect breathing on your motorbike trip",
+    "why": "Open-air motorbike riders inhale unfiltered roadside exhaust and fine particles. Shift away from rush-hour peaks, pick lower-traffic routes, or wear a well-fitted N95 or KF94 mask.",
+    "impact": "Blocking fine roadside particles and avoiding traffic peaks can lower commute exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
   "combine-errands": {
     "what": "Combine essential errands into one trip",
-    "why": "Planning stops together can avoid separate journeys and extra driving.",
+    "why": "Planning stops together can avoid separate journeys, cold-start emissions and extra driving.",
     "impact": "Fewer separate vehicle journeys can reduce exhaust and fuel use.",
     "kind": "emissions", "source": "transport"
   },
   "cooking-exhaust": {
-    "what": "Use your outdoor-vented kitchen exhaust",
-    "why": "Cooking releases particles, especially at high heat. Outdoor-vented exhaust can capture some fumes close to the stove.",
-    "impact": "Capturing cooking fumes can lower the amount of pollution that spreads indoors.",
+    "what": "Use your outdoor-vented kitchen exhaust and avoid indoor smoke",
+    "why": "Cooking releases fine particles, especially at high heat. Run your outdoor-vented hood while cooking and skip indoor incense, candles, or wood burning.",
+    "impact": "Capturing cooking fumes and skipping indoor smoke lowers indoor particle buildup.",
     "kind": "exposure", "source": "cooking"
   },
   "cooking-low-smoke": {
     "what": "Cook with less smoke and skip indoor incense",
-    "why": "High-heat cooking, burnt food and burning incense produce indoor particles.",
-    "impact": "Reducing indoor smoke sources limits particle buildup without a purchase.",
+    "why": "High-heat frying, burnt food, incense, candles and solid-fuel flames release concentrated indoor particles.",
+    "impact": "Reducing indoor smoke sources limits particle buildup without any extra cost.",
     "kind": "exposure", "source": "indoor"
+  },
+  "clean-room-seal": {
+    "what": "Keep one cleaner indoor room and damp-dust settled particles",
+    "why": "During winter smog peaks, close leaky window gaps with rolled towels or cloth, gather in a low-smoke room, and wipe floors and surfaces with a damp cloth instead of dry sweeping.",
+    "impact": "Reducing outdoor infiltration and resuspension lowers indoor particle breathing at zero cost.",
+    "kind": "exposure", "source": "indoor"
+  },
+  "diy-filtration": {
+    "what": "Seal window drafts and consider low-cost filters or N95 masks",
+    "why": "Inexpensive weatherstripping reduces winter smog leaks, a box fan paired with a high-efficiency particle filter cleans one room on a modest budget, and reusable N95 or KF94 masks protect unavoidable trips.",
+    "impact": "Affordable sealing, basic particle filtration and well-fitted masks cut personal exposure.",
+    "kind": "exposure", "source": "filtration"
   },
   "purifier": {
     "what": "Run your room air purifier where the household gathers",
-    "why": "A properly sized particle air cleaner can reduce airborne particles in the room it serves. Follow its filter maintenance instructions.",
-    "impact": "Filtering room air can lower indoor particle concentrations.",
+    "why": "Close exterior windows while running a properly sized particle air cleaner in the main living or sleeping room, maintain its filters, and avoid ozone-producing ionizers.",
+    "impact": "Filtering closed-room air can lower indoor particle concentrations.",
     "kind": "exposure", "source": "filtration"
   },
   "filtration-option": {
-    "what": "If buying a purifier, compare room-sized particle filters",
-    "why": "Portable particle filters work best when their clean air delivery suits the room. Source control also matters.",
+    "what": "If buying a purifier, compare room-sized HEPA particle filters",
+    "why": "Portable particle cleaners work best when their clean air delivery matches the room and they emit no ozone. Source control also matters.",
     "impact": "A correctly sized particle filter can reduce indoor particles if a purchase fits your budget.",
     "kind": "exposure", "source": "filtration"
   },
   "ventilation": {
     "what": "Check outdoor conditions before opening windows",
-    "why": "Balance outdoor pollution with indoor heat and cooking fumes. Ventilate when conditions permit, use an outdoor-vented hood if available, and seek a cooler indoor space if home becomes too hot.",
-    "impact": "Well-timed ventilation can clear indoor fumes while limiting entry of outdoor pollution.",
+    "why": "Balance outdoor winter smog with indoor heat and cooking fumes. Keep windows closed during stagnant morning or evening inversions, air out briefly only when outdoor AQI dips, and seek a cleaner indoor space if home becomes smoky.",
+    "impact": "Well-timed ventilation clears indoor fumes while limiting entry of outdoor winter smog.",
     "kind": "exposure", "source": "cooking"
   }
 }

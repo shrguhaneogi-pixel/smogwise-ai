@@ -2,6 +2,10 @@ import { BarChart3, CalendarClock, CloudOff, Info } from "lucide-react";
 import { formatHour, lowerWindow, windowLabel } from "@/lib/forecast";
 import type { Forecast } from "@/lib/schemas";
 
+function roundCoord(value: number) {
+  return Number(value.toFixed(1));
+}
+
 function ForecastChart({ forecast }: { forecast: Forecast }) {
   const { hours, timezone } = forecast;
   const values = hours.flatMap(({ aqi }) => aqi === null ? [] : [aqi]);
@@ -10,41 +14,68 @@ function ForecastChart({ forecast }: { forecast: Forecast }) {
   const low = Math.max(0, Math.floor((Math.min(...values) - step * 0.4) / step) * step);
   const high = Math.max(low + step * 4, Math.ceil((Math.max(...values) + step * 0.4) / step) * step);
   const ticks = Array.from({ length: (high - low) / step + 1 }, (_, index) => high - index * step);
-  const chart = { left: 52, right: 730, top: 10, bottom: 192 };
-  const x = (index: number) => chart.left + (chart.right - chart.left) * index / Math.max(1, hours.length - 1);
-  const y = (aqi: number) => chart.bottom - (aqi - low) / (high - low) * (chart.bottom - chart.top);
+  const maxIndex = Math.max(1, hours.length - 1);
+  const xPct = (index: number) => (hours.length === 1 ? 50 : (index / maxIndex) * 100);
+  const yPct = (aqi: number) => ((high - aqi) / (high - low)) * 100;
   const segments: [number, number][][] = [[]];
-  for (const [index, { aqi }] of hours.entries()) {
+  const pointsList: { key: number; left: number; top: number }[] = [];
+  for (const [index, { time, aqi }] of hours.entries()) {
     const segment = segments[segments.length - 1];
-    if (aqi !== null) segment.push([x(index), y(aqi)]);
-    else if (segment.length) segments.push([]);
+    if (aqi !== null) {
+      const left = xPct(index);
+      const top = yPct(aqi);
+      segment.push([roundCoord(left * 10), roundCoord(top * 4)]);
+      pointsList.push({ key: time, left: roundCoord(left), top: roundCoord(top) });
+    } else if (segment.length) segments.push([]);
   }
-  const labels = hours.map(({ time }, index) => ({ time, index })).filter(({ index }) => index % 4 === 0 || index === hours.length - 1);
+  const labels = hours
+    .map(({ time }, index) => ({ time, index }))
+    .filter(({ index }) => index === 0 || index === hours.length - 1 || (index % 4 === 0 && hours.length - 1 - index >= 4));
 
   return (
     <div className="chart-frame" aria-hidden="true">
-        <svg viewBox="0 0 748 219" preserveAspectRatio="none" className="chart-plot">
+      <div className="chart-y-title">AQI</div>
+      <div className="chart-y-axis">
+        {ticks.map((tick) => (
+          <span key={tick} style={{ top: `${roundCoord(yPct(tick))}%` }}>{tick}</span>
+        ))}
+      </div>
+      <div className="chart-plot-area">
+        <svg viewBox="0 0 1000 400" preserveAspectRatio="none" className="chart-plot">
           <defs><linearGradient id="area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#bdd9ba" stopOpacity=".8" /><stop offset="100%" stopColor="#e3eee1" stopOpacity=".72" /></linearGradient></defs>
-          {ticks.map((tick) => (
-            <g key={tick}>
-              <line x1={chart.left} x2={chart.right} y1={y(tick)} y2={y(tick)} className="chart-grid" />
-              <text x={chart.left - 9} y={y(tick) + 4} textAnchor="end">{tick}</text>
-            </g>
-          ))}
-          {labels.map(({ index }) => <line key={index} x1={x(index)} x2={x(index)} y1={chart.top} y2={chart.bottom} className="chart-grid" />)}
+          {ticks.map((tick) => {
+            const tickY = roundCoord(yPct(tick) * 4);
+            return <line key={tick} x1={0} x2={1000} y1={tickY} y2={tickY} className="chart-grid" />;
+          })}
+          {labels.map(({ index }) => {
+            const labelX = roundCoord(xPct(index) * 10);
+            return <line key={index} x1={labelX} x2={labelX} y1={0} y2={400} className="chart-grid" />;
+          })}
           {segments.filter((segment) => segment.length).map((segment) => {
             const points = segment.map(([pointX, pointY]) => `${pointX},${pointY}`).join(" ");
             return (
               <g key={segment[0][0]}>
-                <polygon points={`${segment[0][0]},${chart.bottom} ${points} ${segment[segment.length - 1][0]},${chart.bottom}`} fill="url(#area-fill)" />
+                <polygon points={`${segment[0][0]},400 ${points} ${segment[segment.length - 1][0]},400`} fill="url(#area-fill)" />
                 <polyline points={points} className="chart-line" />
-                {segment.map(([pointX, pointY]) => <circle key={pointX} cx={pointX} cy={pointY} r={3.1} className="chart-point" />)}
               </g>
             );
           })}
-          <text transform="rotate(-90 13 108)" x="13" y="108" textAnchor="middle">AQI</text>
-          {labels.map(({ time, index }) => <text key={time} x={x(index)} y="212" textAnchor="middle">{formatHour(time, timezone, true)}</text>)}
         </svg>
+        {pointsList.map((point) => (
+          <span key={point.key} className="chart-dot" style={{ left: `${point.left}%`, top: `${point.top}%` }} />
+        ))}
+      </div>
+      <div className="chart-x-axis">
+        {labels.map(({ time, index }, labelIndex) => (
+          <span
+            key={time}
+            className={labels.length > 1 ? (labelIndex === 0 ? "chart-x-start" : labelIndex === labels.length - 1 ? "chart-x-end" : undefined) : undefined}
+            style={{ left: `${roundCoord(xPct(index))}%` }}
+          >
+            {formatHour(time, timezone, true)}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
