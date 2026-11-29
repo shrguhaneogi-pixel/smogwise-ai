@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { PLAN_NOTES, type Candidate, type PlanFocus } from "./recommendation-engine";
+import { applyPersonalization, personalizationOptions } from "./plan-personalization";
+import type { Candidate } from "./recommendation-engine";
 import type { Forecast, Profile } from "./schemas";
 
 const groqResponse = z.object({
@@ -8,22 +9,14 @@ const groqResponse = z.object({
     message: z.object({ content: z.string().max(1800) }),
   })).length(1),
 });
-const focusOptions = Object.keys(PLAN_NOTES) as PlanFocus[];
-
 export async function personalize(profile: Profile, forecast: Forecast | null, actions: Candidate[]) {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) return undefined;
 
-  const variants = Object.fromEntries(actions.map(({ variants }, index) => [`action_${index}`, {
-    type: "integer", enum: variants.map((_, position) => position),
+  const options = personalizationOptions(profile, actions);
+  const fields = Object.fromEntries(Object.entries(options.fields).map(([field, definition]) => [field, {
+    type: "string", enum: definition.options,
   }]));
-  const names = Object.keys(variants);
-  const selectionSchema = z.strictObject({
-    focus: z.enum(focusOptions),
-    ...Object.fromEntries(actions.map(({ variants }, index) => [
-      `action_${index}`, z.number().int().min(0).max(variants.length - 1),
-    ])),
-  });
 
   try {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -37,10 +30,12 @@ export async function personalize(profile: Profile, forecast: Forecast | null, a
         max_completion_tokens: 550,
         reasoning_effort: "low",
         messages: [
-          { role: "system", content: "Personalize a clean-air routine by selecting one approved wording option for each action and one approved intro focus. Favor options that fit the household, commute, activity and budget. All timing, facts, why and impact text are fixed. Return the focus key and zero-based option indexes only." },
+          { role: "system", content: "Select approved actions and facts for this clean-air routine. Pick the optional action to feature in each daypart, an eligible commute option, and one summary fact and tradeoff. Required exposure precautions always lead their daypart. Treat transport availability and cost as unknown. If a conditional alternative does not suit the profile, keep the usual commute. Prioritizing the usual commute ID prioritizes the selected commute slot. Return only the IDs in the schema." },
           { role: "user", content: JSON.stringify({
-            profile, forecastStatus: forecast?.status ?? "unavailable", focusOptions: PLAN_NOTES,
-            actions: actions.map(({ period, when, why, variants }, index) => ({ key: names[index], period, when, why, variants })),
+            profile, forecastStatus: forecast?.status ?? "unavailable",
+            actions: actions.map(({ id, period, what, required, kind }) => ({ id, period, what, required, kind })),
+            commuteOptions: Object.values(options.alternatives).map(({ id, what }) => ({ id, what })),
+            facts: options.facts, tradeoffs: options.tradeoffs,
           }) },
         ],
         response_format: {
@@ -49,8 +44,7 @@ export async function personalize(profile: Profile, forecast: Forecast | null, a
             name: "clean_air_plan_personalization", strict: true,
             schema: {
               type: "object", additionalProperties: false,
-              required: ["focus", ...names],
-              properties: { focus: { type: "string", enum: focusOptions }, ...variants },
+              required: Object.keys(fields), properties: fields,
             },
           },
         },
@@ -58,9 +52,8 @@ export async function personalize(profile: Profile, forecast: Forecast | null, a
     });
     if (!response.ok) return undefined;
     const result = groqResponse.parse(await response.json());
-    const parsed = selectionSchema.parse(JSON.parse(result.choices[0].message.content));
-    const selections = parsed as Record<string, string | number>;
-    return { focus: parsed.focus, choices: names.map((name) => Number(selections[name])) };
+    const selection = options.schema.parse(JSON.parse(result.choices[0].message.content));
+    return applyPersonalization(actions, options, selection);
   } catch {
     return undefined;
   }

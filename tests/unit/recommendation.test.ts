@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PROFILE } from "@/lib/constants";
 import { DEMO_FORECAST } from "@/lib/forecast";
+import { applyPersonalization, personalizationOptions } from "@/lib/plan-personalization";
 import { buildPlan, selectActions } from "@/lib/recommendation-engine";
 import { planSchema } from "@/lib/schemas";
 
 const now = DEMO_FORECAST.fetchedAt;
 
 describe("recommendation rules", () => {
-  it("picks indoor exercise, shared transport and no-cost indoor steps for the sample", () => {
+  it("picks indoor exercise, a practical commute default and no-cost indoor steps", () => {
     const result = selectActions(DEFAULT_PROFILE, DEMO_FORECAST, now);
-    expect(result.map(({ id }) => id)).toEqual(["indoor-movement", "drive-less", "cooking-low-smoke", "ventilation"]);
+    expect(result.map(({ id }) => id)).toEqual(["indoor-movement", "keep_current_commute", "cooking-low-smoke", "ventilation"]);
     expect(result[0]).toMatchObject({ when: "7:00 AM", period: "morning", kind: "exposure" });
     expect(result[1].impact).not.toMatch(/\d/);
     expect(planSchema.parse(buildPlan(result, DEMO_FORECAST)).source).toBe("demo");
@@ -39,14 +40,19 @@ describe("recommendation rules", () => {
     expect(result.find(({ id }) => id === "ventilation")?.when).toBe("Before opening windows");
   });
 
-  it("personalizes wording while retaining plan facts and impacts", () => {
-    const actions = selectActions(DEFAULT_PROFILE, null, now);
-    const basic = buildPlan(actions, null);
-    const tailored = buildPlan(actions, null, { choices: actions.map(() => 1), focus: "budget" });
-    expect(tailored.source).toBe("ai");
-    expect(tailored.note).not.toBe(basic.note);
-    for (const [index, action] of tailored.actions.entries()) {
-      expect(action).toEqual({ ...basic.actions[index], what: actions[index].variants[1] });
-    }
+  it("changes optional order without replacing or removing approved actions", () => {
+    const profile = { ...DEFAULT_PROFILE, commute: "home" } as const;
+    const actions = selectActions(profile, null, now);
+    const options = personalizationOptions(profile, actions);
+    const decision = options.schema.parse({
+      commuteOption: "no_commute_change", morning: "keep_rule_order", afternoon: "cooking-low-smoke",
+      evening: "keep_rule_order", summaryFact: "household", tradeoff: "emissions",
+    });
+    const result = applyPersonalization(actions, options, decision);
+    expect(result.actions.filter(({ period }) => period === "afternoon").map(({ id }) => id))
+      .toEqual(["cooking-low-smoke", "combine-errands"]);
+    expect(result.actions).toEqual(expect.arrayContaining(actions));
+    expect(result.note).toContain("children");
+    expect(options.fields.commuteOption.options).toEqual(["no_commute_change"]);
   });
 });
