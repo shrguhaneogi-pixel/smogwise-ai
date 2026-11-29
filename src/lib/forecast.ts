@@ -13,15 +13,33 @@ export function aqiCategory(aqi: number | null) {
   return aqi === null ? undefined : AQI_CATEGORIES.find((category) => aqi <= category.max);
 }
 
+const dateFormatterCache = new Map<string, (time: number) => string>();
+const hourFormatterCache = new Map<string, (time: number) => number>();
+const hourLabelCache = new Map<string, Intl.DateTimeFormat>();
+const MAX_CACHED_FORMATTERS = 64;
+
+function cacheFormatter<T>(cache: Map<string, T>, key: string, formatter: T) {
+  if (cache.size >= MAX_CACHED_FORMATTERS) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, formatter);
+}
+
 export function localDateFormatter(timeZone: string) {
-  const formatter = new Intl.DateTimeFormat("en-GB", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-  });
-  return (time: number) => {
-    const parts = formatter.formatToParts(time * 1000);
-    const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
-    return [value("year"), value("month"), value("day")].join("-");
-  };
+  let fn = dateFormatterCache.get(timeZone);
+  if (!fn) {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    });
+    fn = (time: number) => {
+      const parts = formatter.formatToParts(time * 1000);
+      const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
+      return [value("year"), value("month"), value("day")].join("-");
+    };
+    cacheFormatter(dateFormatterCache, timeZone, fn);
+  }
+  return fn;
 }
 
 export function localDate(time: number, timeZone: string) {
@@ -29,10 +47,15 @@ export function localDate(time: number, timeZone: string) {
 }
 
 function localHourFormatter(timeZone: string) {
-  const formatter = new Intl.DateTimeFormat("en-GB", {
-    timeZone, hour: "numeric", hourCycle: "h23",
-  });
-  return (time: number) => Number(formatter.format(time * 1000));
+  let fn = hourFormatterCache.get(timeZone);
+  if (!fn) {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone, hour: "numeric", hourCycle: "h23",
+    });
+    fn = (time: number) => Number(formatter.format(time * 1000));
+    cacheFormatter(hourFormatterCache, timeZone, fn);
+  }
+  return fn;
 }
 
 export function localHour(time: number, timeZone: string) {
@@ -40,9 +63,15 @@ export function localHour(time: number, timeZone: string) {
 }
 
 export function formatHour(time: number, timeZone: string, compact = false) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone, hour: "numeric", ...(compact ? {} : { minute: "2-digit" }), hour12: true,
-  }).format(time * 1000);
+  const key = `${timeZone}:${compact ? "compact" : "full"}`;
+  let fmt = hourLabelCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone, hour: "numeric", ...(compact ? {} : { minute: "2-digit" }), hour12: true,
+    });
+    cacheFormatter(hourLabelCache, key, fmt);
+  }
+  return fmt.format(time * 1000);
 }
 
 export function clockLabel(clock: string) {
@@ -65,7 +94,7 @@ export function readingAtClock(forecast: Forecast, clock: string, now: number) {
   );
 }
 
-export function lowerWindow(forecast: Forecast, now: number) {
+export function lowerWindow(forecast: Forecast, now: number, peakLimit = Infinity) {
   if (forecast.status === "stale" || (forecast.status === "fresh" && forecast.localDate !== localDate(now, forecast.timezone))) return null;
   const hourOf = localHourFormatter(forecast.timezone);
   const upcoming = forecast.hours.filter(({ time }) => {
@@ -80,9 +109,11 @@ export function lowerWindow(forecast: Forecast, now: number) {
   for (const [index, first] of upcoming.entries()) {
     const second = upcoming[index + 1];
     if (!second || second.time - first.time !== 3600 || first.aqi === null || second.aqi === null) continue;
+    const peak = Math.max(first.aqi, second.aqi);
+    if (peak >= peakLimit) continue;
     const average = (first.aqi + second.aqi) / 2;
     if (!best || average < best.average) {
-      best = { start: first.time, end: second.time + 3600, average, peak: Math.max(first.aqi, second.aqi) };
+      best = { start: first.time, end: second.time + 3600, average, peak };
     }
   }
   if (best && best.average < Math.max(...values)) return best;
@@ -104,8 +135,7 @@ export function ventilationThreshold(profile: Pick<Profile, "children" | "olderA
 }
 
 export function ventilationWindow(forecast: Forecast, profile: Profile, now: number) {
-  const window = lowerWindow(forecast, now);
-  return window && window.peak < ventilationThreshold(profile) ? window : null;
+  return lowerWindow(forecast, now, ventilationThreshold(profile));
 }
 
 export const DEMO_FORECAST: Forecast = (() => {

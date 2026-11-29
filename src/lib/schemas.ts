@@ -3,7 +3,7 @@ import { z } from "zod";
 export const placeSchema = z.object({
   id: z.number().int().positive(),
   name: z.string().trim().min(1).max(100),
-  region: z.string().trim().max(100).optional(),
+  region: z.string().trim().min(1).max(100).optional(),
   country: z.string().trim().min(1).max(100),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
@@ -29,17 +29,20 @@ export const plannerRequestSchema = z.strictObject({
   mode: z.enum(["live", "demo"]),
 });
 
-const timestamp = z.number().int().positive();
+export const timestampSchema = z.number().int().positive();
+export const aqiSchema = z.number().int().nonnegative().max(3000).nullable();
+export const concentrationSchema = z.number().nonnegative().max(10000).nullable();
+export const timezoneSchema = z.string().trim().min(1).max(80);
 const reading = z.object({
-  time: timestamp,
-  aqi: z.number().int().nonnegative().max(3000).nullable(),
-  pm25: z.number().nonnegative().max(10000).nullable(),
-  pm10: z.number().nonnegative().max(10000).nullable(),
+  time: timestampSchema,
+  aqi: aqiSchema,
+  pm25: concentrationSchema,
+  pm10: concentrationSchema,
 });
 export const forecastSchema = z.object({
   status: z.enum(["fresh", "stale", "demo"]),
-  timezone: z.string().min(1).max(80),
-  fetchedAt: timestamp,
+  timezone: timezoneSchema,
+  fetchedAt: timestampSchema,
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   current: reading.nullable(),
   hours: z.array(reading).min(1).max(26),
@@ -51,7 +54,7 @@ export const actionSchema = z.object({
   period: periodSchema,
   when: z.string().min(1).max(100),
   what: z.string().min(1).max(200),
-  why: z.string().min(1).max(350),
+  why: z.string().min(1).max(500),
   impact: z.string().min(1).max(200),
   kind: z.enum(["exposure", "emissions"]),
   source: z.enum(["airnow", "indoor", "cooking", "filtration", "transport"]),
@@ -61,7 +64,7 @@ export const planSchema = z.object({
   source: z.enum(["ai", "rules", "demo"]),
   forecastStatus: z.enum(["fresh", "stale", "unavailable", "demo"]),
   localDate: forecastSchema.shape.localDate.nullable(),
-  note: z.string().max(200),
+  note: z.string().max(280),
   actions: z.array(actionSchema).min(3).max(8),
 });
 
