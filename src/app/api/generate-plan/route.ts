@@ -19,7 +19,8 @@ export async function POST(request: Request) {
     const now = Math.floor(Date.now() / 1000);
     const actions = selectActions(profile, forecast, now);
     const personalization = mode === "live" ? await personalize(profile, forecast, actions) : undefined;
-    return Response.json({ plan: buildPlan(actions, forecast, personalization), forecast }, {
+    const plan = buildPlan(personalization?.actions ?? actions, forecast, personalization?.note);
+    return Response.json({ plan, forecast }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

@@ -1,79 +1,103 @@
 {
   "indoor-movement": {
-    "what": ["Move outdoor activity indoors", "Choose a quieter indoor routine"],
-    "why": "Long or intense outdoor activity increases how much polluted air you breathe. This matters especially for people more sensitive to particle pollution.",
-    "impact": "Less outdoor exertion during higher pollution can reduce particle exposure.",
+    "what": "Move or postpone outdoor physical activity",
+    "why": "Choose a cooler, cleaner indoor setting when conditions allow. If an essential trip cannot wait, keep outdoor exertion low.",
+    "impact": "Avoiding outdoor exertion during very high pollution can reduce particle exposure.",
     "kind": "exposure", "source": "airnow"
   },
   "shorten-activity": {
-    "what": ["Keep essential outdoor time brief", "Take a shorter, less strenuous trip"],
-    "why": "Shorter and less intense activity can limit exposure when particle pollution is elevated.",
+    "what": "Make outdoor activity shorter and less strenuous",
+    "why": "If your household includes people sensitive to particle pollution, take more breaks and limit how long they spend exerting themselves outdoors.",
     "impact": "Spending less time outdoors and breathing less heavily can reduce exposure.",
     "kind": "exposure", "source": "airnow"
   },
+  "reduce-prolonged": {
+    "what": "Reduce prolonged or strenuous outdoor activity",
+    "why": "Take more breaks or shorten a workout or active outing. Heavy breathing and longer exposure can increase the amount of pollution you breathe.",
+    "impact": "Less intense or shorter outdoor activity can reduce particle exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
+  "avoid-prolonged": {
+    "what": "Avoid prolonged or strenuous outdoor activity",
+    "why": "Move or postpone a long workout or active outing where practical. Keep exertion low if an essential trip cannot wait.",
+    "impact": "Reducing heavy breathing and time outdoors can limit particle exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
+  "hazardous-sensitive": {
+    "what": "Postpone outdoor physical activity and keep indoor effort low",
+    "why": "For sensitive household members, use a cooler, cleaner indoor setting and avoid smoke. If home is too hot or smoky, follow local advice on suitable indoor spaces.",
+    "impact": "Avoiding outdoor exertion and indoor smoke can reduce particle exposure.",
+    "kind": "exposure", "source": "airnow"
+  },
   "check-outdoors": {
-    "what": ["Check local air quality before heading out", "Check the latest advisory before outdoor activity"],
+    "what": "Check local air quality before heading out",
     "why": "Outdoor pollution changes by hour and location. Local advisories can reflect conditions that a regional model misses.",
     "impact": "Checking conditions helps you avoid higher-pollution periods.",
     "kind": "exposure", "source": "airnow"
   },
-  "drive-less": {
-    "what": ["Use public transport or share the ride where practical", "Plan a transit trip or carpool if it fits your commute"],
-    "why": "Consolidating journeys can replace a trip made in a private vehicle.",
-    "impact": "Replacing a solo vehicle trip can reduce fuel use and local exhaust emissions.",
+  "keep_current_commute": {
+    "what": "Keep your usual commute if a shared option is impractical",
+    "why": "A bus, train or existing carpool is useful only if it fits your route, schedule and budget.",
+    "impact": "If you drive, avoiding unnecessary idling and grouping stops can cut fuel use and exhaust.",
+    "kind": "emissions", "source": "transport"
+  },
+  "conditional_transit": {
+    "what": "Try public transport if the route and fare fit",
+    "why": "Check service and waiting time. Keep your usual commute if transit is impractical, and follow today's outdoor precautions.",
+    "impact": "Replacing a solo vehicle trip with a shared service can reduce fuel use and local exhaust.",
+    "kind": "emissions", "source": "transport"
+  },
+  "conditional_carpool": {
+    "what": "Join an existing carpool if a ride fits",
+    "why": "Confirm a ride and pickup before changing plans. Keep your usual commute if a shared ride is impractical.",
+    "impact": "Joining a trip that is already happening can avoid a separate private vehicle journey.",
     "kind": "emissions", "source": "transport"
   },
   "transit": {
-    "what": ["Keep the public transport commute", "Stick with your bus or train where practical"],
+    "what": "Keep the public transport commute",
     "why": "A shared journey can carry more people with fewer individual vehicle trips.",
     "impact": "Using transit in place of a private car trip can reduce vehicle exhaust.",
     "kind": "emissions", "source": "transport"
   },
   "active-commute": {
-    "what": ["Check conditions for your walk or cycle", "Keep your active commute flexible"],
+    "what": "Check conditions for your walk or cycle",
     "why": "Walking and cycling avoid tailpipe emissions. Pollution and exertion still matter along the route.",
     "impact": "An active trip can avoid vehicle emissions when it replaces a drive and conditions suit the activity.",
     "kind": "emissions", "source": "transport"
   },
-  "active-commute-pollution": {
-    "what": ["Use public transport for more of your route if practical", "Shorten the strenuous part of your trip where possible"],
-    "why": "Reducing intense outdoor exertion during elevated pollution can limit how much polluted air you breathe.",
-    "impact": "A shorter active leg can reduce exposure during the commute.",
-    "kind": "exposure", "source": "airnow"
-  },
   "combine-errands": {
-    "what": ["Combine essential errands into one trip", "Group nearby stops before you head out"],
+    "what": "Combine essential errands into one trip",
     "why": "Planning stops together can avoid separate journeys and extra driving.",
     "impact": "Fewer separate vehicle journeys can reduce exhaust and fuel use.",
     "kind": "emissions", "source": "transport"
   },
   "cooking-exhaust": {
-    "what": ["Use your outdoor-vented kitchen exhaust", "Run the outdoor-vented hood while cooking"],
+    "what": "Use your outdoor-vented kitchen exhaust",
     "why": "Cooking releases particles, especially at high heat. Outdoor-vented exhaust can capture some fumes close to the stove.",
     "impact": "Capturing cooking fumes can lower the amount of pollution that spreads indoors.",
     "kind": "exposure", "source": "cooking"
   },
   "cooking-low-smoke": {
-    "what": ["Cook with less smoke and skip indoor incense", "Avoid charring food and skip candles or incense"],
+    "what": "Cook with less smoke and skip indoor incense",
     "why": "High-heat cooking, burnt food and burning incense produce indoor particles.",
     "impact": "Reducing indoor smoke sources limits particle buildup without a purchase.",
     "kind": "exposure", "source": "indoor"
   },
   "purifier": {
-    "what": ["Run your room air purifier where the household gathers", "Use your existing particle filter in the room you use most"],
+    "what": "Run your room air purifier where the household gathers",
     "why": "A properly sized particle air cleaner can reduce airborne particles in the room it serves. Follow its filter maintenance instructions.",
     "impact": "Filtering room air can lower indoor particle concentrations.",
     "kind": "exposure", "source": "filtration"
   },
   "filtration-option": {
-    "what": ["If buying a purifier, compare room-sized particle filters", "Look for a room-sized, ozone-free particle air cleaner if needed"],
+    "what": "If buying a purifier, compare room-sized particle filters",
     "why": "Portable particle filters work best when their clean air delivery suits the room. Source control also matters.",
     "impact": "A correctly sized particle filter can reduce indoor particles if a purchase fits your budget.",
     "kind": "exposure", "source": "filtration"
   },
   "ventilation": {
-    "what": ["Check outdoor conditions before opening windows", "Time window ventilation around outdoor air quality"],
-    "why": "Ventilation can clear indoor pollutants when outdoor air and weather permit. Open windows can bring in pollution during a smog peak.",
+    "what": "Check outdoor conditions before opening windows",
+    "why": "Balance outdoor pollution with indoor heat and cooking fumes. Ventilate when conditions permit, use an outdoor-vented hood if available, and seek a cooler indoor space if home becomes too hot.",
     "impact": "Well-timed ventilation can clear indoor fumes while limiting entry of outdoor pollution.",
     "kind": "exposure", "source": "cooking"
   }

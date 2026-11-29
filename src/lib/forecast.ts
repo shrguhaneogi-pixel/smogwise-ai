@@ -1,4 +1,4 @@
-import type { Forecast, Period, Reading } from "./schemas";
+import type { Forecast, Period, Profile, Reading } from "./schemas";
 
 export const AQI_CATEGORIES = [
   { max: 50, label: "Good", short: "Good", range: "0–50", color: "#a1d798", tone: "good" },
@@ -13,18 +13,30 @@ export function aqiCategory(aqi: number | null) {
   return aqi === null ? undefined : AQI_CATEGORIES.find((category) => aqi <= category.max);
 }
 
-export function localDate(time: number, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
+export function localDateFormatter(timeZone: string) {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
     timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(time * 1000);
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
-  return [value("year"), value("month"), value("day")].join("-");
+  });
+  return (time: number) => {
+    const parts = formatter.formatToParts(time * 1000);
+    const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value;
+    return [value("year"), value("month"), value("day")].join("-");
+  };
+}
+
+export function localDate(time: number, timeZone: string) {
+  return localDateFormatter(timeZone)(time);
+}
+
+function localHourFormatter(timeZone: string) {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone, hour: "numeric", hourCycle: "h23",
+  });
+  return (time: number) => Number(formatter.format(time * 1000));
 }
 
 export function localHour(time: number, timeZone: string) {
-  return Number(new Intl.DateTimeFormat("en-GB", {
-    timeZone, hour: "numeric", hourCycle: "h23",
-  }).format(time * 1000));
+  return localHourFormatter(timeZone)(time);
 }
 
 export function formatHour(time: number, timeZone: string, compact = false) {
@@ -45,20 +57,22 @@ export function periodForHour(hour: number): Period {
 
 export function readingAtClock(forecast: Forecast, clock: string, now: number) {
   if (forecast.status === "stale" || (forecast.status === "fresh" && forecast.localDate !== localDate(now, forecast.timezone))) return undefined;
-  const hour = Number(clock.slice(0, 2));
+  const [hour, minute] = clock.split(":").map(Number);
+  const hourOf = localHourFormatter(forecast.timezone);
   return forecast.hours.find((reading) =>
-    localHour(reading.time, forecast.timezone) === hour &&
-    (forecast.status === "demo" || reading.time + 3600 > now),
+    (forecast.status === "demo" || reading.time + (minute + 1) * 60 > now) &&
+    hourOf(reading.time) === hour,
   );
 }
 
 export function lowerWindow(forecast: Forecast, now: number) {
   if (forecast.status === "stale" || (forecast.status === "fresh" && forecast.localDate !== localDate(now, forecast.timezone))) return null;
-  const upcoming = forecast.hours.filter((reading) =>
-    (forecast.status === "demo" || reading.time + 3600 > now) &&
-    localHour(reading.time, forecast.timezone) >= 6 &&
-    localHour(reading.time, forecast.timezone) <= 21,
-  );
+  const hourOf = localHourFormatter(forecast.timezone);
+  const upcoming = forecast.hours.filter(({ time }) => {
+    if (forecast.status === "fresh" && time < now) return false;
+    const hour = hourOf(time);
+    return hour >= 6 && hour <= 21;
+  });
   const values = upcoming.flatMap(({ aqi }) => aqi === null ? [] : [aqi]);
   if (values.length < 2 || Math.min(...values) === Math.max(...values)) return null;
 
@@ -77,6 +91,21 @@ export function lowerWindow(forecast: Forecast, now: number) {
 
 export function windowLabel(window: { start: number; end: number }, timeZone: string) {
   return `${formatHour(window.start, timeZone, true)}–${formatHour(window.end, timeZone, true)}`;
+}
+
+export function ventilationTiming(window: { start: number; end: number }, timeZone: string) {
+  return `${windowLabel(window, timeZone)} · recheck first`;
+}
+
+export const untimedVentilation = "Before opening windows";
+
+export function ventilationThreshold(profile: Pick<Profile, "children" | "olderAdults">) {
+  return profile.children || profile.olderAdults ? 101 : 151;
+}
+
+export function ventilationWindow(forecast: Forecast, profile: Profile, now: number) {
+  const window = lowerWindow(forecast, now);
+  return window && window.peak < ventilationThreshold(profile) ? window : null;
 }
 
 export const DEMO_FORECAST: Forecast = (() => {

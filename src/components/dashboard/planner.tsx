@@ -7,8 +7,9 @@ import { PlanCard } from "@/components/action-plan/plan-card";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { CAMS_URL, DEFAULT_PLACE, DEFAULT_PROFILE, GUIDANCE, OPEN_METEO_URL, STORAGE_KEY } from "@/lib/constants";
 import { DEMO_FORECAST, localDate } from "@/lib/forecast";
+import { forecastChanged, planDateExpired } from "@/lib/plan-validity";
 import { buildPlan, selectActions } from "@/lib/recommendation-engine";
-import { forecastSchema, placeSchema, planSchema, profileSchema, type Forecast, type Place, type Profile } from "@/lib/schemas";
+import { forecastSchema, placeSchema, planSchema, profileSchema, type Forecast, type Place, type Plan, type Profile } from "@/lib/schemas";
 import { AirCard } from "./air-card";
 import { ForecastCard } from "./forecast-card";
 import { LocationPicker } from "./location-picker";
@@ -16,7 +17,12 @@ import { LocationPicker } from "./location-picker";
 const storedPreferences = z.object({ place: placeSchema, profile: profileSchema });
 const plannerResponse = z.object({ plan: planSchema, forecast: forecastSchema.nullable() });
 const seconds = () => Math.floor(Date.now() / 1000);
-const examplePlan = (profile: Profile) => buildPlan(selectActions(profile, DEMO_FORECAST, DEMO_FORECAST.fetchedAt), DEMO_FORECAST);
+type SavedPlan = { plan: Plan; profile: Profile; forecast: Forecast | null; outdatedReason?: string };
+const examplePlan = (profile: Profile): SavedPlan => ({
+  plan: buildPlan(selectActions(profile, DEMO_FORECAST, DEMO_FORECAST.fetchedAt), DEMO_FORECAST),
+  profile,
+  forecast: DEMO_FORECAST,
+});
 const INITIAL_PLAN = examplePlan(DEFAULT_PROFILE);
 
 export function Planner() {
@@ -26,8 +32,7 @@ export function Planner() {
   const [forecast, setForecast] = useState<Forecast | null>(DEMO_FORECAST);
   const [forecastPending, setForecastPending] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
-  const [plan, setPlan] = useState<z.infer<typeof planSchema> | null>(INITIAL_PLAN);
-  const [planProfile, setPlanProfile] = useState(DEFAULT_PROFILE);
+  const [savedPlan, setSavedPlan] = useState<SavedPlan | null>(INITIAL_PLAN);
   const [generating, setGenerating] = useState(false);
   const [planError, setPlanError] = useState("");
   const [now, setNow] = useState(DEMO_FORECAST.fetchedAt);
@@ -41,6 +46,17 @@ export function Planner() {
     forecastRequest.current = controller;
     setUnavailable(false);
     setForecastPending(true);
+    function reconsiderPlan(next: Forecast | null) {
+      const checkedAt = seconds();
+      setNow(checkedAt);
+      setSavedPlan((previous) => {
+        if (previous?.plan.source === "demo") return next ? null : previous;
+        if (!previous || previous.outdatedReason) return previous;
+        return forecastChanged(previous.plan, previous.profile, previous.forecast, next, checkedAt)
+          ? { ...previous, outdatedReason: "Air quality has changed." }
+          : previous;
+      });
+    }
     try {
       const params = new URLSearchParams({ latitude: String(selected.latitude), longitude: String(selected.longitude) });
       const response = await fetch(`/api/air-quality?${params}`, { signal: controller.signal, cache: "no-store" });
@@ -48,13 +64,13 @@ export function Planner() {
       const data = forecastSchema.parse(await response.json());
       if (!controller.signal.aborted) {
         setForecast(data);
-        setPlan((previous) => previous?.source === "demo" ? null : previous);
-        setNow(seconds());
+        reconsiderPlan(data);
       }
     } catch {
       if (!controller.signal.aborted) {
         setUnavailable(true);
         setForecast((previous) => previous?.status === "demo" ? previous : null);
+        reconsiderPlan(null);
       }
     } finally {
       if (!controller.signal.aborted) setForecastPending(false);
@@ -73,25 +89,30 @@ export function Planner() {
           livePlace.current = selected;
           setPlace(selected);
           setProfile(stored.data.profile);
-          if (selected.id === DEFAULT_PLACE.id) {
-            setPlan(examplePlan(stored.data.profile));
-            setPlanProfile(stored.data.profile);
-          }
+          if (selected.id === DEFAULT_PLACE.id) setSavedPlan(examplePlan(stored.data.profile));
         }
       } catch {
         // Storage can be disabled or contain an older format.
       }
       if (selected.id !== DEFAULT_PLACE.id) {
         setForecast(null);
-        setPlan(null);
+        setSavedPlan(null);
       }
       setNow(seconds());
       void loadForecast(selected);
     });
-    const timer = window.setInterval(() => setNow(seconds()), 60000);
+    const untilNextMinute = () => 60000 - Date.now() % 60000;
+    let timer = window.setTimeout(updateClock, untilNextMinute());
+    function updateClock() {
+      setNow(seconds());
+      window.clearTimeout(timer);
+      timer = window.setTimeout(updateClock, untilNextMinute());
+    }
+    document.addEventListener("visibilitychange", updateClock);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", updateClock);
       forecastRequest.current?.abort();
       planRequest.current?.abort();
     };
@@ -126,19 +147,21 @@ export function Planner() {
     if (nextMode === "demo") {
       setForecast(DEMO_FORECAST);
       const valid = profileSchema.safeParse(profile);
-      setPlan(valid.success ? examplePlan(valid.data) : null);
-      setPlanProfile(valid.success ? valid.data : DEFAULT_PROFILE);
+      setSavedPlan(valid.success ? examplePlan(valid.data) : null);
     } else {
       livePlace.current = selected;
       setForecast(null);
-      setPlan(null);
+      setSavedPlan(null);
       save(selected, profile);
       void loadForecast(selected);
     }
   }
 
   function changeProfile(nextProfile: Profile) {
+    planRequest.current?.abort();
+    setGenerating(false);
     setProfile(nextProfile);
+    setSavedPlan((previous) => previous ? { ...previous, outdatedReason: "Your profile has changed." } : null);
     setPlanError("");
     save(livePlace.current, nextProfile);
   }
@@ -165,8 +188,7 @@ export function Planner() {
       if (!response.ok) throw new Error("The action plan is unavailable. Please try again.");
       const result = plannerResponse.parse(await response.json());
       if (!controller.signal.aborted) {
-        setPlan(result.plan);
-        setPlanProfile(input.data);
+        setSavedPlan({ ...result, profile: input.data });
         setForecast(result.forecast);
         setUnavailable(!result.forecast);
         setNow(seconds());
@@ -181,9 +203,18 @@ export function Planner() {
     }
   }
 
-  const changed = !!plan && Object.keys(profile).some((key) => profile[key as keyof Profile] !== planProfile[key as keyof Profile]);
+  const expired = savedPlan && planDateExpired(savedPlan.plan, savedPlan.forecast, now);
+  const outdatedReason = expired ? "This daily plan has expired." : savedPlan?.outdatedReason;
   const belongsToToday = !forecast || forecast.status === "demo" || forecast.localDate === localDate(now, forecast.timezone);
   const displayedForecast = belongsToToday ? forecast : null;
+
+  function checkShareDate() {
+    const checkedAt = seconds();
+    if (!savedPlan) return false;
+    if (!planDateExpired(savedPlan.plan, savedPlan.forecast, checkedAt)) return true;
+    setNow(checkedAt);
+    return false;
+  }
 
   return (
     <>
@@ -201,10 +232,10 @@ export function Planner() {
           <p>Breathe smarter. Live cleaner. Reduce your footprint.</p>
         </div>
         <div className="dashboard-grid" id="air-quality">
-          <AirCard place={place} forecast={displayedForecast} pending={forecastPending} unavailable={unavailable || !belongsToToday} onRefresh={() => { if (!generating) void loadForecast(place); }} />
+          <AirCard place={place} forecast={displayedForecast} pending={forecastPending} generating={generating} unavailable={unavailable || !belongsToToday} onRefresh={() => void loadForecast(place)} />
           <ForecastCard forecast={displayedForecast} now={now} pending={forecastPending} />
           <ProfileForm profile={profile} onChange={changeProfile} onGenerate={generate} busy={generating} error={planError} />
-          <PlanCard key={`${place.id}:${mode}`} plan={plan} place={place} profile={planProfile} changed={changed} generating={generating} />
+          <PlanCard key={`${place.id}:${mode}`} plan={savedPlan?.plan ?? null} place={place} profile={savedPlan?.profile ?? profile} outdatedReason={outdatedReason} generating={generating} checkingForecast={forecastPending} checkShareDate={checkShareDate} />
         </div>
       </main>
       <footer className="shell site-footer">
