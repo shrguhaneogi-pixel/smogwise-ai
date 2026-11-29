@@ -54,7 +54,7 @@ export const actionSchema = z.object({
   period: periodSchema,
   when: z.string().min(1).max(100),
   what: z.string().min(1).max(200),
-  why: z.string().min(1).max(350),
+  why: z.string().min(1).max(500),
   impact: z.string().min(1).max(200),
   kind: z.enum(["exposure", "emissions"]),
   source: z.enum(["airnow", "indoor", "cooking", "filtration", "transport"]),

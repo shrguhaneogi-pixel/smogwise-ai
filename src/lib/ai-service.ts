@@ -20,8 +20,8 @@ function coarseEnvironment(forecast: Forecast | null) {
   const peakAqi = forecast.hours.reduce<number | null>((max, h) => h.aqi != null && (max === null || h.aqi > max) ? h.aqi : max, null);
   const pm25 = forecast.current?.pm25;
   const pm10 = forecast.current?.pm10;
-  const dominantPollutant = pm25 != null && pm10 != null
-    ? (pm25 >= pm10 * 0.7 ? "pm25" : "pm10")
+  const dominantPollutant = pm25 != null && pm10 != null && pm10 > 0
+    ? (pm25 >= pm10 * 0.5 ? "pm25" : pm25 < pm10 * 0.35 ? "pm10" : "balanced")
     : pm25 != null ? "pm25" : pm10 != null ? "pm10" : null;
   return {
     aqiBand: aqiCategory(currentAqi)?.tone ?? "unknown",

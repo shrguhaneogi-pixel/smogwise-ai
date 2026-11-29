@@ -172,6 +172,12 @@ describe("plan generation", () => {
       expect(input.messages[1].content).not.toContain("Kolkata");
       expect(context.profile).not.toHaveProperty("activityTime");
       expect(context.profile).not.toHaveProperty("commuteTime");
+      expect(context.conditions).toEqual({
+        aqiBand: "unhealthy",
+        peakBand: "unhealthy",
+        dominantPollutant: "pm25",
+        daypartNow: "morning",
+      });
       expect(properties.morning.enum).not.toContain("avoid-prolonged");
       const choices = {
         commuteOption: aiRequests === 1 ? "conditional_transit" : "conditional_carpool",
@@ -192,6 +198,46 @@ describe("plan generation", () => {
     expect(first.actions[1]).toMatchObject({ id: "conditional_transit", why: expect.stringContaining("adds no cost") });
     expect(second.actions[1]).toMatchObject({ id: "conditional_carpool", why: expect.stringContaining("existing ride") });
     expect(first.actions.slice(2)).toEqual(second.actions.slice(2));
+  });
+
+  it("personalizes active-commute alternatives via Groq without leaking location or schedule times", async () => {
+    vi.stubEnv("GROQ_API_KEY", "mock-key");
+    const cycleProfile = { ...DEFAULT_PROFILE, commute: "cycle" as const, commuteTime: "10:00", activity: "none" as const };
+    const upstream = vi.fn(async (url: URL | string, options: RequestInit) => {
+      if (String(url).includes("air-quality-api")) return Response.json(payload);
+      const body = JSON.parse(String(options.body));
+      expect(body.messages[1].content).not.toContain("Kolkata");
+      expect(body.messages[1].content).not.toContain("10:00");
+      expect(body.response_format.json_schema.schema.properties.commuteOption.enum).toEqual([
+        "keep_active_commute",
+        "conditional_remote_or_shift",
+      ]);
+      return Response.json({
+        choices: [{
+          finish_reason: "stop",
+          message: {
+            content: JSON.stringify({
+              commuteOption: "keep_active_commute",
+              morning: "keep_rule_order",
+              afternoon: "keep_rule_order",
+              evening: "keep_rule_order",
+              summaryFact: "winter_smog",
+              tradeoff: "commute",
+            }),
+          },
+        }],
+      });
+    });
+    vi.stubGlobal("fetch", upstream);
+    const response = await generatePlan(new Request(planUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ place: DEFAULT_PLACE, profile: cycleProfile, mode: "live" }),
+    }));
+    const plan = planSchema.parse((await response.json()).plan);
+    expect(plan.source).toBe("ai");
+    expect(plan.actions.some(({ id }) => id === "active-commute")).toBe(true);
+    expect(plan.note).toContain("Winter inversions");
   });
 
   it("omits reasoning_effort when GROQ_MODEL overrides to a non-reasoning model", async () => {
