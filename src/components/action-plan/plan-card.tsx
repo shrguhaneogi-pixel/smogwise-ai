@@ -10,24 +10,14 @@ import type { Period, Place, Plan, Profile } from "@/lib/schemas";
 const PERIOD_ICONS = { morning: Sun, afternoon: Home, evening: Moon };
 const PLAN_LABELS = { ai: "AI-personalized", rules: "Rule-based plan", demo: "Example plan" };
 
-function shareText(plan: Plan, place: Place, profile: Profile) {
+function shareText(plan: Plan, place: Place) {
   const date = plan.localDate && plan.source !== "demo" ? ` · ${plan.localDate}` : "";
   const badge = plan.source === "demo" ? "Illustrative example" : PLAN_LABELS[plan.source];
   const forecast = plan.forecastStatus === "fresh" ? "Uses modeled US AQI. Check local advisories." :
     plan.forecastStatus === "demo" ? "Uses illustrative air quality data." : "General guidance while a fresh forecast is unavailable.";
-  const sensitive = profile.children && profile.olderAdults
-    ? " · includes children and older adults"
-    : profile.children
-      ? " · includes children"
-      : profile.olderAdults
-        ? " · includes older adults"
-        : "";
-  const household = `Household of ${profile.householdSize}${sensitive} · ${COMMUTES[profile.commute]} · ${BUDGETS[profile.budget]}`;
   return [
     `SmogWise AI · ${place.name}, ${place.country}${date}`,
-    `${badge}. ${forecast}`,
-    household,
-    plan.note,
+    `${badge}. ${forecast}`, plan.note,
     ...Object.entries(PERIODS).flatMap(([period, label]) => plan.actions
       .filter((action) => action.period === period)
       .map((action) => `${label} · ${action.when}\n${action.what}\nWhy: ${action.why}\n${action.kind === "exposure" ? "Exposure" : "Emissions"} impact: ${action.impact}\nSource: ${GUIDANCE[action.source].url}`)),
@@ -50,14 +40,14 @@ export function PlanCard({ plan, place, profile, outdatedReason, generating, che
   const shareOpen = !!plan && sharedPlan === plan && !outdatedReason;
   const canShare = !!plan && !outdatedReason && !generating && !checkingForecast;
   const feedback = !outdatedReason && feedbackState.plan === plan ? feedbackState.message : "";
-  const text = plan && canShare ? shareText(plan, place, profile) : "";
+  const text = plan && canShare ? shareText(plan, place) : "";
 
   function setFeedback(message: string) {
     setFeedbackState({ plan, message });
   }
 
   function openShare() {
-    if (!shareOpen) returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!shareOpen) returnFocus.current = document.activeElement as HTMLElement;
     setSharedPlan(plan);
   }
 
@@ -121,7 +111,7 @@ export function PlanCard({ plan, place, profile, outdatedReason, generating, che
                   <div className="period-label"><Icon aria-hidden="true" size={29} /><h3 id={`period-${period}`}>{PERIODS[period]}</h3></div>
                   <ul className="period-actions">
                     {plan.actions.filter((action) => action.period === period).map((action) => (
-                      <li key={`${action.id}:${action.when}`}>
+                      <li key={action.id}>
                         <div className="action-main"><p className="action-time">{action.when}</p><h4>{action.what}</h4></div>
                         <div className="action-why"><strong>Why</strong><p>{action.why}</p></div>
                         <div className="action-impact"><strong>{action.kind === "exposure" ? "Exposure impact" : "Emissions impact"}</strong><p>{action.impact}</p><a href={GUIDANCE[action.source].url}>{GUIDANCE[action.source].label} <ArrowUpRight aria-hidden="true" size={12} /></a></div>
@@ -147,9 +137,8 @@ export function PlanCard({ plan, place, profile, outdatedReason, generating, che
               <Dialog.Title>Share your action plan</Dialog.Title>
               <Dialog.Close asChild><Button variant="plain" aria-label="Close share dialog"><X aria-hidden="true" size={20} /></Button></Dialog.Close>
             </div>
-            <Dialog.Description>Copy this text to share with your household or community.</Dialog.Description>
-            <p className={feedback ? "plan-feedback dialog-feedback" : "sr-only"} role="status">{shareOpen ? feedback : ""}</p>
-            <textarea className="share-text" value={text} readOnly spellCheck={false} disabled={!canShare} aria-label="Shareable plan text" rows={8} onFocus={(event) => event.currentTarget.select()} />
+            <Dialog.Description>{feedback || "Copy this text to share with your household or community."}</Dialog.Description>
+            <textarea className="share-text" value={text} readOnly disabled={!canShare} aria-label="Shareable plan text" rows={8} onFocus={(event) => event.currentTarget.select()} />
             <Button onClick={copy} disabled={!canShare}><Clipboard aria-hidden="true" size={16} /> Copy text</Button>
           </Dialog.Content>
         </Dialog.Portal>

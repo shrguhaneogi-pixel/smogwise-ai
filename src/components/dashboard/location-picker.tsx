@@ -50,13 +50,6 @@ export function LocationPicker({ place, mode, onSelect }: {
     setResults(null);
     try {
       const response = await fetch(`/api/locations?${new URLSearchParams({ q: city })}`, { signal: controller.signal });
-      if (response.status === 400) {
-        const body = await response.json().catch(() => null) as { error?: unknown } | null;
-        if (!controller.signal.aborted) {
-          setError(typeof body?.error === "string" ? body.error : "Enter a valid city name between 2 and 70 characters.");
-        }
-        return;
-      }
       if (!response.ok) throw new Error();
       const { places } = resultsSchema.parse(await response.json());
       if (!controller.signal.aborted) setResults(places);
@@ -94,13 +87,10 @@ export function LocationPicker({ place, mode, onSelect }: {
           <Dialog.Description>Choose a city to see its regional air quality forecast.</Dialog.Description>
           <form className="city-search" onSubmit={search}>
             <label htmlFor="city-search" className="sr-only">City name</label>
-            <input ref={searchField} id="city-search" name="city" type="search" autoComplete="off" spellCheck={false} placeholder="Search for a city, e.g. Kolkata…" value={query} maxLength={70} onChange={(event) => setQuery(event.target.value)} />
+            <input ref={searchField} id="city-search" type="search" placeholder="Search for a city" value={query} maxLength={70} onChange={(event) => setQuery(event.target.value)} />
             <Button type="submit" disabled={searching}><Search aria-hidden="true" size={16} /> Search</Button>
           </form>
-          <p role="status" className="sr-only">
-            {searching ? "Searching for cities." : results ? (results.length ? `${results.length} ${results.length === 1 ? "city" : "cities"} found.` : "No cities found.") : ""}
-          </p>
-          {searching && <p>Searching for cities…</p>}
+          {searching && <p role="status">Searching for cities…</p>}
           {error && <p role="alert" className="error">{error}</p>}
           {results && (results.length ? (
             <ul className="city-results" aria-label="City results">
@@ -113,7 +103,7 @@ export function LocationPicker({ place, mode, onSelect }: {
                 </li>
               ))}
             </ul>
-          ) : <p>No cities found. Try a different spelling.</p>)}
+          ) : <p role="status">No cities found. Try a different spelling.</p>)}
           <div className="city-demo">
             {mode === "demo" && <Button variant="outline" onClick={() => select(place, "live")}>Use live forecast</Button>}
             {mode === "live" && <Button variant="plain" onClick={() => select(DEFAULT_PLACE, "demo")}><FlaskConical aria-hidden="true" size={16} /> Try illustrative Kolkata data</Button>}

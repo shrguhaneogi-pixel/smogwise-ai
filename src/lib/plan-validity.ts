@@ -18,20 +18,13 @@ export function forecastChanged(
 
   const category = (aqi?: number | null) => aqiCategory(aqi ?? null)?.tone;
   if (category(before.current?.aqi) !== category(after.current?.aqi)) return true;
-  if (before.current?.aqi != null && after.current?.aqi != null &&
-      Math.max(before.current.aqi, after.current.aqi) >= 201 &&
-      Math.abs(after.current.aqi - before.current.aqi) >= 50) return true;
 
   const times = [
     ...(profile.activity === "none" ? [] : [profile.activityTime]),
     ...(profile.commute === "home" ? [] : [profile.commuteTime]),
   ];
-  if (times.some((clock) => {
-    const prev = readingAtClock(before, clock, now)?.aqi ?? null;
-    const next = readingAtClock(after, clock, now)?.aqi ?? null;
-    if (category(prev) !== category(next)) return true;
-    return prev != null && next != null && Math.max(prev, next) >= 201 && Math.abs(next - prev) >= 50;
-  })) return true;
+  if (times.some((clock) => category(readingAtClock(before, clock, now)?.aqi) !==
+      category(readingAtClock(after, clock, now)?.aqi))) return true;
 
   const citedTiming = plan.actions.find(({ id }) => id === "ventilation")?.when;
   if (!citedTiming || citedTiming === untimedVentilation) return false;
